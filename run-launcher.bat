@@ -1,7 +1,7 @@
 @echo off
 REM Launch the launcher in dev mode (hot reload).
 REM
-REM Double-click this file. Output is mirrored to dev-launch.log so a failed
+REM Double-click this file. Output is mirrored to logs\dev-launch.log so a failed
 REM run can still be read after the window closes.
 REM
 REM The window stays open on exit so any error is readable. Close with Ctrl+C,
@@ -9,7 +9,8 @@ REM or press a key when it stops.
 
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
-set LOG=%CD%\dev-launch.log
+if not exist "logs" mkdir "logs"
+set "LOG=%CD%\logs\dev-launch.log"
 
 echo.
 echo === Pandawan Launcher - dev mode ===
@@ -58,7 +59,7 @@ REM First run compiles the whole Rust tree (a few minutes); later runs reuse it
 REM and the window opens in seconds.
 echo.
 echo Starting dev launcher. First run compiles the Rust tree - this takes a
-echo few minutes. Output is shown below and mirrored to dev-launch.log.
+echo few minutes. Output is shown below and mirrored to logs\dev-launch.log.
 echo.
 REM Merge stderr into stdout inside cmd, before PowerShell sees the output.
 REM PowerShell wraps a native command's stderr in a NativeCommandError record,

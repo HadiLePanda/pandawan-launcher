@@ -10,7 +10,8 @@ REM To produce a shareable installer instead, use build-installer.bat.
 
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
-set LOG=%CD%\build-and-run.log
+if not exist "logs" mkdir "logs"
+set "LOG=%CD%\logs\build-and-run.log"
 set EXE=%CD%\src-tauri\target\debug\pandawan-launcher.exe
 
 echo.

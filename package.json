@@ -28,7 +28,7 @@
     "retag": "node scripts/retag.mjs",
     "release:publish": "node scripts/publish-launcher.mjs",
     "dashboard": "node scripts/dashboard.mjs",
-    "dashboard:build": "node scripts/dashboard/app/run-build.cjs",
+    "dashboard:build": "cd scripts/dashboard/app && tsc --noEmit && vite build",
     "backfill:latest": "node scripts/backfill-latest.mjs",
     "resign:manifests": "node scripts/resign-manifests.mjs",
     "version:set": "node scripts/set-version.mjs",

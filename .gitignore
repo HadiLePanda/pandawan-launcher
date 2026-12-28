@@ -1,11 +1,7 @@
 # Logs
 logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+*.log.*
 
 node_modules
 dist
@@ -17,14 +13,12 @@ dist-ssr
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-
-# Agent workspace directories
-.superpowers/
 
 # Local git worktrees. `git worktree add .worktrees/<branch>` keeps a branch in its
 # own directory; without this the whole tree shows up as untracked here and can be
@@ -44,13 +38,6 @@ src-tauri/gen
 .env.local
 .env.*.local
 
-# Vite local env files (keep .example templates)
-.env.*.local
-
-# OS files
-.DS_Store
-Thumbs.db
-
 # Temporary files
 *.tmp
 *.temp
@@ -59,8 +46,6 @@ Thumbs.db
 *.swo
 *~
 .tmp-venv/
-
-# Testing
 
 # Testing
 coverage/
@@ -76,44 +61,24 @@ downloads/
 # Runtime artifact written by the test game when launched
 test-game-ran.txt
 
-# Output from run-dev.bat / build-installer.bat
-dev-launch.log
-build-launch.log
-
-# Downloaded release assets staged by scripts/publish-launcher.mjs (~50 MB of
-# installers); recreated on every publish, never committed.
+# Local publishing
 .publish/
-
-# Minisign updater keys
 src-tauri/.secrets/
 *.key
 
-# Hermes temp files
-.hermes-tmp.*
-
-# Python bytecode. generate-manifest.py and the skills' helper scripts run
-# locally, so this appears in the working tree after any of them is invoked and is
-# never something to commit.
+# Generated files
 __pycache__/
 *.py[cod]
 *$py.class
-
-# Scratch commit message; created outside the repo where possible
-COMMIT_MSG.txt
-
-# Agent skills. Installed per-machine by the tooling (npx skills add ...), so
-# they belong to the developer setup rather than to the project. Nothing here is
-# needed to build, test or publish.
-.agents/
-.hermes/
-
-# tsc -b / composite project output
 *.tsbuildinfo
 
-# Internal-only material, kept on the developer's machine and NEVER published.
-# The repo is made public only so CI can run against it, so nothing
-# company-specific may stay tracked: agent tooling, skills and internal plans
-# are untracked here and live in the working tree only.
+# Local tools and notes
+.hermes-tmp.*
+.hermes/
+.superpowers/
+.impeccable/
+*.local.md
+COMMIT_MSG.txt
 .agents/
 .claude/
 .codex/

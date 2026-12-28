@@ -2,7 +2,7 @@
 REM Build the launcher into an installable bundle, signed with the local
 REM minisign key so clients can verify updates.
 REM
-REM Double-click this file. Output is mirrored to build-launch.log.
+REM Double-click this file. Output is mirrored to logs\build-launch.log.
 REM
 REM Output lands in:
 REM   src-tauri\target\release\bundle\
@@ -13,7 +13,8 @@ REM `npm run release` for that.
 
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
-set LOG=%CD%\build-launch.log
+if not exist "logs" mkdir "logs"
+set "LOG=%CD%\logs\build-launch.log"
 
 echo.
 echo === Pandawan Launcher - signed build ===
