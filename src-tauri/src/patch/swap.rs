@@ -130,14 +130,36 @@ impl FileSwap {
 
 fn finish(path: &Path, journal: &Journal) -> Result<(), PatchError> {
     // A retired journal must never be replayed after backups are discarded.
-    let done = path.with_extension("done");
+    // Separate markers keep a later update from overwriting a pending cleanup.
+    let id = path.file_stem().unwrap().to_string_lossy();
+    let done = path.with_file_name(format!("{id}+{}.done", journal.backups));
     move_file(path, &done)?;
-    let dir = journal.root.join(&journal.backups);
-    for i in 0..journal.changes.len() {
-        let _ = fs::remove_file(dir.join(i.to_string()));
+    if let Err(err) = clean_retired(&done, journal) {
+        eprintln!("Backup cleanup pending for {id}: {err}");
     }
-    let _ = fs::remove_dir(dir);
-    let _ = fs::remove_file(done);
+    Ok(())
+}
+
+fn clean_retired(done: &Path, journal: &Journal) -> Result<(), PatchError> {
+    let dir = journal.root.join(&journal.backups);
+    if dir.try_exists()? {
+        if !fs::symlink_metadata(&dir)?.is_dir()
+            || dir.canonicalize()? != journal.root.canonicalize()?.join(&journal.backups)
+        {
+            return Err(PatchError::PathNotAllowed(dir.display().to_string()));
+        }
+        for (i, change) in journal.changes.iter().enumerate() {
+            if change.existed {
+                let saved = dir.join(i.to_string());
+                if saved.try_exists()? {
+                    fs::remove_file(saved)?;
+                }
+            }
+        }
+        // Leave unrelated files in place and retain the marker if removal fails.
+        fs::remove_dir(dir)?;
+    }
+    fs::remove_file(done)?;
     Ok(())
 }
 
@@ -153,13 +175,8 @@ impl Drop for FileSwap {
     }
 }
 
-pub(crate) fn recover(data: &Path, root: &Path, id: &str) -> Result<(), PatchError> {
-    validate_game_id(id)?;
-    let path = journal_path(data, id);
-    if !path.try_exists()? {
-        return Ok(());
-    }
-    let journal: Journal = serde_json::from_slice(&fs::read(&path)?)?;
+fn read_journal(path: &Path, root: &Path, id: &str) -> Result<Journal, PatchError> {
+    let journal: Journal = serde_json::from_slice(&fs::read(path)?)?;
     if journal.root != root
         || !journal.backups.starts_with(".rollback-")
         || journal.backups.contains(['/', '\\', ':'])
@@ -179,6 +196,17 @@ pub(crate) fn recover(data: &Path, root: &Path, id: &str) -> Result<(), PatchErr
     )?;
     let backups = root.join(&journal.backups);
     assert_path_inside(&backups, root)?;
+    Ok(journal)
+}
+
+pub(crate) fn recover(data: &Path, root: &Path, id: &str) -> Result<(), PatchError> {
+    validate_game_id(id)?;
+    let path = journal_path(data, id);
+    if !path.try_exists()? {
+        return Ok(());
+    }
+    let journal = read_journal(&path, root, id)?;
+    let backups = root.join(&journal.backups);
     for (i, change) in journal.changes.iter().enumerate().rev() {
         let dest = target(root, &change.relative)?;
         let saved = backups.join(i.to_string());
@@ -208,6 +236,19 @@ pub(crate) fn recover(data: &Path, root: &Path, id: &str) -> Result<(), PatchErr
     finish(&path, &journal)
 }
 
+fn retry_cleanup(path: &Path, games: &Path, stem: &str) -> Result<(), PatchError> {
+    // Older launchers used <id>.done without the backup directory suffix.
+    let (id, suffix) = stem.split_once('+').unwrap_or((stem, ""));
+    validate_game_id(id)?;
+    let journal = read_journal(path, &games.join(id), id)?;
+    if !suffix.is_empty() && suffix != journal.backups {
+        return Err(PatchError::Other(format!(
+            "Invalid cleanup marker for {id}"
+        )));
+    }
+    clean_retired(path, &journal)
+}
+
 pub(crate) fn recover_pending(data: &Path, games: &Path) -> Result<(), PatchError> {
     let dir = data.join("pending-updates");
     if !dir.try_exists()? {
@@ -215,13 +256,74 @@ pub(crate) fn recover_pending(data: &Path, games: &Path) -> Result<(), PatchErro
     }
     for entry in fs::read_dir(dir)? {
         let path = entry?.path();
-        if path.extension().is_some_and(|ext| ext == "json") {
-            if let Some(id) = path.file_stem().and_then(|s| s.to_str()) {
-                if let Err(err) = recover(data, &games.join(id), id) {
-                    eprintln!("Recovery pending for {id}: {err}");
-                }
-            }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let result = match path.extension().and_then(|s| s.to_str()) {
+            Some("json") => recover(data, &games.join(stem), stem),
+            Some("done") => retry_cleanup(&path, games, stem),
+            _ => continue,
+        };
+        if let Err(err) = result {
+            eprintln!("Recovery pending for {stem}: {err}");
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_retries_cleanup_without_rolling_back_a_committed_update() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let root = data.join("demo");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("game"), "old").unwrap();
+        let staged = data.join("staged");
+        fs::write(&staged, "new").unwrap();
+        let mut swap = FileSwap::new(&root).unwrap();
+        swap.replace("game", Some(&staged)).unwrap();
+        swap.apply(data, "demo", None).unwrap();
+        let backups = root.join(&swap.journal.backups);
+        let blocker = backups.join("unrelated");
+        fs::write(&blocker, "keep").unwrap();
+        swap.commit().unwrap();
+        recover_pending(data, data).unwrap();
+        assert!(blocker.exists());
+        assert_eq!(fs::read(root.join("game")).unwrap(), b"new");
+        fs::remove_file(blocker).unwrap();
+        recover_pending(data, data).unwrap();
+        assert!(!backups.exists());
+        assert_eq!(
+            fs::read_dir(data.join("pending-updates")).unwrap().count(),
+            0
+        );
+        assert_eq!(fs::read(root.join("game")).unwrap(), b"new");
+    }
+
+    #[test]
+    fn retired_journal_must_match_the_game_before_deleting_backups() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let root = data.join("demo");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("obsolete"), "old").unwrap();
+        let mut swap = FileSwap::new(&root).unwrap();
+        swap.replace("obsolete", None).unwrap();
+        swap.apply(data, "demo", None).unwrap();
+        let backup = root.join(&swap.journal.backups).join("0");
+        let pending = journal_path(data, "demo");
+        let wrong = journal_path(data, "other").with_extension("done");
+        fs::rename(&pending, &wrong).unwrap();
+        swap.pending = None;
+        recover_pending(data, data).unwrap();
+        assert!(backup.exists() && wrong.exists());
+        fs::rename(wrong, pending.with_extension("done")).unwrap();
+        recover_pending(data, data).unwrap();
+        assert!(!backup.exists());
+        assert!(!root.join("obsolete").exists());
+    }
 }
