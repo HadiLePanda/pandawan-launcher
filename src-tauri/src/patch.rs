@@ -15,6 +15,8 @@ use std::sync::Arc;
 use tauri::ipc::Channel;
 use tokio::io::{AsyncReadExt, BufReader};
 use tokio::sync::{Mutex, RwLock};
+mod partials;
+pub(crate) use partials::discard as discard_partials;
 mod swap;
 use swap::FileSwap;
 
@@ -156,7 +158,7 @@ impl PatchManager {
         let parent = install_path
             .parent()
             .ok_or_else(|| PatchError::PathNotAllowed(install_path.display().to_string()))?;
-        let staging = parent.join(format!("{}.partial files", manifest.game_id));
+        let staging = partials::directory(parent, &manifest.game_id)?;
         fs::create_dir_all(&staging)?;
         assert_path_inside(&staging, parent)?;
         let mut replacements = Vec::new();
@@ -177,20 +179,22 @@ impl PatchManager {
             let key = Sha256::digest(format!("{}:{}", file.hash, file.path).as_bytes());
             let dest_path = staging.join(format!("{key:x}"));
             replacements.push((&file.path, dest_path.clone()));
-            if dest_path.is_symlink() {
-                return Err(PatchError::PathNotAllowed(dest_path.display().to_string()));
-            }
-            let existing = match dest_path.metadata() {
-                Ok(meta) => meta.len(),
+            let existing = match fs::symlink_metadata(&dest_path) {
+                Ok(meta) if !meta.is_file() => {
+                    return Err(PatchError::PathNotAllowed(dest_path.display().to_string()))
+                }
+                Ok(meta) if meta.len() < file.size => meta.len(),
+                Ok(meta) => {
+                    if meta.len() == file.size && compute_file_hash(&dest_path).await? == file.hash
+                    {
+                        continue;
+                    }
+                    fs::remove_file(&dest_path)?;
+                    0
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
                 Err(e) => return Err(e.into()),
             };
-            if existing == file.size
-                && dest_path.exists()
-                && compute_file_hash(&dest_path).await? == file.hash
-            {
-                continue;
-            }
             total = total
                 .checked_add(file.size)
                 .ok_or_else(|| PatchError::Other("Download size overflow".into()))?;
@@ -203,6 +207,11 @@ impl PatchManager {
             });
         }
 
+        let keep = replacements
+            .iter()
+            .map(|(_, path)| path.as_path())
+            .collect();
+        partials::prune(&staging, &keep)?;
         if required > 0 {
             let available = fs4::available_space(&staging)?;
             if required > available {

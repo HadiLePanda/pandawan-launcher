@@ -588,6 +588,9 @@ async fn uninstall_game(
         }
     }
 
+    if let Err(err) = patch::discard_partials(&allowed_root, &game_id) {
+        eprintln!("Could not remove partial downloads for {game_id}: {err}");
+    }
     Ok(())
 }
 
