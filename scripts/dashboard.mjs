@@ -226,7 +226,7 @@ async function serveAppDist(res, pathname) {
  * channel/version guard, the version-stamped layout, platform validation and the
  * stale-multipart cleanup a dashboard copy would silently lose.
  *
- * `onExit` fires once, after the `done` event, with the child's exit code. It
+ * `onExit` fires once, before the `done` event, with the child's exit code. It
  * exists because some facts are only knowable when a child exits, and it is a
  * hook only: the three SSE events, their order and their payload shape are
  * unchanged, so a caller that passes nothing behaves exactly as before.
@@ -297,16 +297,13 @@ function streamChild(res, { id, onExit }, spawnChild) {
     finished = true;
     runningScripts.delete(script);
     persist();
-    send('done', JSON.stringify({ code }));
-    res.end();
-    // After the stream is closed, so the hook cannot interleave output into an
-    // ended response; its own failure is swallowed - bookkeeping must never change
-    // what the client saw.
     try {
       onExit?.(code);
     } catch {
       // Nothing to do - the publish already happened either way.
     }
+    send('done', JSON.stringify({ code }));
+    res.end();
   });
 }
 

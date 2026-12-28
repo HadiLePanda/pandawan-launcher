@@ -9,7 +9,6 @@ export function gamesRoutes({
   endpoint,
   cdnOrigin,
   sendRead,
-  invalidateCache,
   runScript,
   resolveStagedArtwork,
 }) {
@@ -194,15 +193,9 @@ export function gamesRoutes({
         return;
       }
 
-      // A build publish changes the inventory, rewrites manifest.json and
-      // latest.json (which readGameMetadata fetches), and can ship artwork - so
-      // inventory + meta + art all go stale on acceptance, not on child exit.
-      // Dropped after the request is accepted: a refused one changes nothing.
-      invalidateCache('/api/inventory');
-      invalidateCache('/api/meta');
-      invalidateCache('/api/art');
-
-      runScript('publish-game.mjs', plan.argv, res);
+      runScript('publish-game.mjs', plan.argv, res, {
+        invalidate: ['/api/inventory', '/api/meta', '/api/art'],
+      });
     },
     'POST /api/prune': async (req, res, url) => {
       const payload = await readJson(req, res);
@@ -226,12 +219,7 @@ export function gamesRoutes({
       // access to, so --dry-run is the default and a real run needs confirm: true.
       argv.push(payload.confirm ? '--yes' : '--dry-run');
 
-      // Pruning removes build directories, so the listing the inventory is built
-      // from is now wrong. Dropped even for a dry run: one extra bucket read is
-      // cheaper than a panel that lies.
-      invalidateCache('/api/inventory');
-
-      runScript('prune-builds.mjs', argv, res);
+      runScript('prune-builds.mjs', argv, res, { invalidate: ['/api/inventory'] });
     },
     'GET /api/meta': async (req, res, url) => {
       const gameId = url.searchParams.get('gameId') ?? '';
@@ -288,15 +276,9 @@ export function gamesRoutes({
         argv.push(`--${flag}=${localPath}`);
       }
 
-      // A metadata publish rewrites the catalog entry on the CDN, so the metadata
-      // read, the catalog read and the artwork listing are all stale on acceptance.
-      // Dropped even on a dry run: one extra read is cheaper than a form that shows
-      // pre-edit values.
-      invalidateCache('/api/meta');
-      invalidateCache('/api/art');
-      invalidateCache('/api/catalog');
-
-      runScript('publish-metadata.mjs', argv, res);
+      runScript('publish-metadata.mjs', argv, res, {
+        invalidate: ['/api/inventory', '/api/meta', '/api/art', '/api/catalog'],
+      });
     },
   };
 }

@@ -1,4 +1,3 @@
-import { withPublishLock } from '../../lib/publish-lock.mjs';
 import { createHash } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -23,7 +22,7 @@ export function artworkRoutes({
   endpoint,
   cdnOrigin,
   artStagingDir,
-  invalidateCache,
+  runWrite,
   readLiveCatalog,
   readLocalCatalog,
 }) {
@@ -249,15 +248,11 @@ export function artworkRoutes({
           rm(localPath, { force: true }).catch(() => {});
         }
 
-        // The listing changed, so the cached read that feeds both the Artwork tab and
-        // the picker is dropped on ACCEPTANCE, matching the delete and
-        // metadata-publish handlers.
-        invalidateCache('/api/art');
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ ok: true, written: true, ...plan }));
       };
       return payload.confirm === true
-        ? withPublishLock({ bucket, endpoint }, res, uploadArtwork)
+        ? runWrite(res, ['/api/art'], uploadArtwork)
         : uploadArtwork();
     },
     'POST /api/art/delete': async (req, res, url) => {
@@ -290,7 +285,8 @@ export function artworkRoutes({
         return;
       }
 
-      return withPublishLock({ bucket, endpoint }, res, async () => {
+      const affected = ['/api/art', '/api/meta', '/api/inventory', '/api/catalog'];
+      return runWrite(res, affected, async () => {
         const object = { key, url: `${String(cdnOrigin).replace(/\/+$/, '')}/${key}` };
 
         // CRITICAL: artwork is content-addressed and its URLs are referenced by
@@ -351,13 +347,6 @@ export function artworkRoutes({
           return;
         }
 
-        // The listing changed, as did the metadata read that marks which object each
-        // field points at, the inventory the rail is built from, and the catalog
-        // whose entries name these URLs.
-        invalidateCache('/api/art');
-        invalidateCache('/api/meta');
-        invalidateCache('/api/inventory');
-        invalidateCache('/api/catalog');
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ ok: true, deleted: key }));
       });

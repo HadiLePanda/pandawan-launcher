@@ -3,7 +3,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createRoutes } from './routes.mjs';
 import { createCache } from './cache.mjs';
 
+vi.mock('../../lib/publish-lock.mjs', () => ({
+  withPublishLock: (_target: unknown, _res: unknown, action: () => Promise<void>) => action(),
+}));
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.unstubAllEnvs();
 });
@@ -11,8 +16,9 @@ afterEach(() => {
 function fixture() {
   const status = vi.fn(async () => ({ running: false }));
   const runScript = vi.fn();
+  const cache = createCache();
   const routes = createRoutes({
-    ...createCache(),
+    ...cache,
     status,
     runScript,
     cdnOrigin: 'https://example.invalid',
@@ -37,7 +43,7 @@ function fixture() {
     await routes[key](Readable.from([Buffer.from(body)]), res, url);
     return res;
   }
-  return { status, request, runScript };
+  return { status, request, runScript, cache };
 }
 
 it('shares service reads and invalidates them when a service changes', async () => {
@@ -97,4 +103,53 @@ it('leaves the website timestamp unchanged after a launcher preview', async () =
   options.onExit(0);
   const website = await request('GET /api/website');
   expect(JSON.parse(website.body)).toMatchObject({ present: false, lastPublished: null });
+});
+
+it.each([0, 1, null])('drops data read during a launcher publish on exit %s', async (code) => {
+  const { request, runScript } = fixture();
+  const website = () => request('GET /api/website');
+  await website();
+  await request('GET /api/services');
+  expect((await website()).headers['x-cache']).toBe('hit');
+  await request('POST /api/launcher/publish', '{"tag":"v1.0.0","confirm":true}');
+  expect((await website()).headers['x-cache']).toBe('miss');
+  expect((await website()).headers['x-cache']).toBe('hit');
+  runScript.mock.calls[0][3].onExit(code);
+  const after = await website();
+  expect(after.headers['x-cache']).toBe('miss');
+  expect(JSON.parse(after.body).lastPublished).toEqual(code === 0 ? expect.any(Number) : null);
+  expect((await request('GET /api/services')).headers['x-cache']).toBe('hit');
+});
+
+it('does not repopulate metadata from an in-flight read after a catalog preview', async () => {
+  const { request, runScript, cache } = fixture();
+  const url = new URL('http://localhost/api/meta?gameId=demo&channel=stable');
+  const res = { writeHead: vi.fn(), end: vi.fn() };
+  await request('POST /api/catalog', '{"dryRun":true}');
+  let complete!: (value: string) => void;
+  const pending = new Promise<string>((resolve) => {
+    complete = resolve;
+  });
+  const old = cache.sendRead(res, url, () => pending);
+  runScript.mock.calls[0][3].onExit(0);
+  complete('old');
+  await old;
+  await cache.sendRead(res, url, () => 'new');
+  expect(res.end).toHaveBeenLastCalledWith(JSON.stringify('new'));
+});
+
+it('clears catalog reads even when a direct write fails', async () => {
+  const { cache, request } = fixture();
+  const url = new URL('http://localhost/api/catalog');
+  const res = { writeHead: vi.fn(), end: vi.fn() };
+  const read = vi.fn(async () => 'cached');
+  await cache.sendRead(res, url, read);
+  vi.stubGlobal('fetch', async () => {
+    await cache.sendRead(res, url, read);
+    return new Response(null, { status: 404 });
+  });
+  const failed = await request('POST /api/catalog/delete', '{"id":"demo","confirm":true}');
+  expect(failed.code).toBe(409);
+  await cache.sendRead(res, url, read);
+  expect(read).toHaveBeenCalledTimes(3);
 });

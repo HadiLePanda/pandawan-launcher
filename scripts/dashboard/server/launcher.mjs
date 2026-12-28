@@ -10,7 +10,6 @@ export function launcherRoutes({
   sendRead,
   cdnOrigin,
   repoRoot,
-  invalidateCache,
   runScript,
   publication,
   runCommand,
@@ -212,16 +211,8 @@ export function launcherRoutes({
       // upload has to be asked for explicitly.
       if (payload.confirm) argv.push('--confirm');
 
-      // The launcher manifests land under launcher/ (which the inventory reads for
-      // drift) and downloads.json drives the website panel; both are stale from this
-      // moment - not when the child exits.
-      invalidateCache('/api/inventory');
-      invalidateCache('/api/website');
-
-      // Noted on exit, and only for a real run, because a dry run rewrites nothing
-      // and a timestamp would claim the site's data moved. The response body is
-      // untouched: this rides on an exit callback rather than a new field.
       runScript('publish-launcher.mjs', argv, res, {
+        invalidate: ['/api/inventory', '/api/website'],
         onExit: (code) => {
           if (code === 0 && payload.confirm) publication.lastLauncherPublishAt = Date.now();
         },
@@ -244,11 +235,7 @@ export function launcherRoutes({
       // than arrive as the absence of a flag.
       if (payload.confirm) argv.push('--confirm');
 
-      // A release bumps the version a later publish ships, so the inventory's
-      // picture of the launcher is about to move.
-      invalidateCache('/api/inventory');
-
-      runScript('release.mjs', argv, res);
+      runScript('release.mjs', argv, res, { invalidate: ['/api/inventory'] });
     },
     'POST /api/launcher/build': async (req, res, url) => {
       const payload = await readJson(req, res);
@@ -287,10 +274,7 @@ export function launcherRoutes({
       if (payload === JSON_REFUSED) return;
       const argv = [];
       if (payload.confirm) argv.push('--confirm');
-      // A moved tag changes what a later publish ships, so the launcher's picture
-      // of what is built moves with it.
-      invalidateCache('/api/inventory');
-      runScript('retag.mjs', argv, res);
+      runScript('retag.mjs', argv, res, { invalidate: ['/api/inventory'] });
     },
     'POST /api/launcher/build-local': async (req, res, url) => {
       const payload = await readJson(req, res);

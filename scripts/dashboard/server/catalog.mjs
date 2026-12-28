@@ -1,4 +1,3 @@
-import { withPublishLock } from '../../lib/publish-lock.mjs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -22,7 +21,7 @@ export function catalogRoutes({
   bucket,
   endpoint,
   sendRead,
-  invalidateCache,
+  runWrite,
   runScript,
 }) {
   const CATALOG_URL = cdnUrl(cdnOrigin, CATALOG_KEY);
@@ -244,7 +243,7 @@ export function catalogRoutes({
         return;
       }
 
-      return withPublishLock({ bucket, endpoint }, res, async () => {
+      return runWrite(res, ['/api/catalog', '/api/meta'], async () => {
         const live = await readLiveCatalog(true);
         if (live.status !== 'ok') {
           // Refused rather than creating a document from scratch: writing a new
@@ -290,11 +289,6 @@ export function catalogRoutes({
         // catalogEntryFrom - so there is nothing left to check here.
         const created = await catalogWrite(res, catalog);
         if (!created) return;
-        invalidateCache('/api/catalog');
-        // The metadata read resolves launcher/catalog.json too (catalog over
-        // manifest), so a create makes every game's metadata stale - not just the
-        // panel that shows the catalog itself.
-        invalidateCache('/api/meta');
         created.entry = built.entry;
       });
     },
@@ -315,7 +309,7 @@ export function catalogRoutes({
         return;
       }
 
-      return withPublishLock({ bucket, endpoint }, res, async () => {
+      return runWrite(res, ['/api/catalog', '/api/meta'], async () => {
         const live = await readLiveCatalog(true);
         if (live.status !== 'ok') {
           res
@@ -341,10 +335,6 @@ export function catalogRoutes({
 
         const deleted = await catalogWrite(res, removed.catalog);
         if (!deleted) return;
-        invalidateCache('/api/catalog');
-        // Same as create: the deleted game's metadata read resolves its catalog entry,
-        // which now no longer exists.
-        invalidateCache('/api/meta');
         deleted.removed = removed.removed;
         deleted.remaining = removed.remaining;
       });
@@ -354,17 +344,9 @@ export function catalogRoutes({
       // the UI's "preview only" checkbox is honoured.
       const payload = await readJson(req, res);
       if (payload === JSON_REFUSED) return;
-      // Dropped on acceptance: a read taken during the publish would otherwise be
-      // served for the rest of the TTL. The same script re-uploads public/news.json
-      // to launcher/news.json unless SKIP_NEWS, so /api/news is stale too. /api/meta
-      // IS touched: the publish merges launcher/catalog.json, which readGameMetadata
-      // resolves, so it can add or change a game's catalog entry. Dropped on a dry
-      // run as well - one extra read beats a panel that shows pre-publish values.
-      invalidateCache('/api/catalog');
-      invalidateCache('/api/meta');
-      invalidateCache('/api/inventory');
-      invalidateCache('/api/news');
-      runScript('publish-catalog.mjs', payload.dryRun ? ['--dry-run'] : [], res);
+      runScript('publish-catalog.mjs', payload.dryRun ? ['--dry-run'] : [], res, {
+        invalidate: ['/api/catalog', '/api/meta', '/api/inventory', '/api/news'],
+      });
     },
   };
   return { routes, readLiveCatalog, readLocalCatalog };

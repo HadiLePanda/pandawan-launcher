@@ -6,13 +6,7 @@ import {
   uniqueNewsId,
 } from '../../lib/news-fields.mjs';
 import { CDN_FETCH_TIMEOUT_MS, readJson, JSON_REFUSED } from './http.mjs';
-export function newsRoutes({
-  sendRead,
-  cdnOrigin,
-  resolveStagedArtwork,
-  invalidateCache,
-  runScript,
-}) {
+export function newsRoutes({ sendRead, cdnOrigin, resolveStagedArtwork, runScript }) {
   async function readNewsFeed(cdnOrigin) {
     const res = await fetch(`${cdnOrigin}/launcher/news.json`, {
       cache: 'no-store',
@@ -165,12 +159,7 @@ export function newsRoutes({
         }
       }
 
-      // A news publish rewrites the feed the panel reads, and a news image lands in
-      // the artwork listing the picker uses. Dropped even on a dry run.
-      invalidateCache('/api/news');
-      invalidateCache('/api/art');
-
-      runScript('publish-news.mjs', argv, res);
+      runScript('publish-news.mjs', argv, res, { invalidate: ['/api/news', '/api/art'] });
     },
   };
 }

@@ -282,6 +282,7 @@ export function websiteRoutes({ siteRoot, cdnOrigin, publication, sendRead, inva
     child.stderr?.on('data', (chunk) => send('output', String(chunk)));
     child.on('error', (err) => send('error', String(err)));
     child.on('close', (code) => {
+      invalidateCache('/api/website');
       send('done', JSON.stringify({ code }));
       res.end();
     });
