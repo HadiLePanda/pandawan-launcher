@@ -198,3 +198,14 @@ signature verifies the current JSON.
 After a crash, retry the same publish once the lock is clear. Use `--force`
 only for an identical game build already uploaded. Dry runs never repair data.
 If verification still fails, stop and check the published files and key.
+
+## Check the live catalog
+
+Run `npm run catalog:check` before a launcher release. It verifies signed catalog,
+channel, index and build documents. It compares file names and sizes with R2.
+It does not download or hash game files.
+
+Use `npm run catalog:check -- --include-dev` to check development games too.
+Release builds hide development entries. This does not restrict public downloads.
+Keep internal builds in private storage. Backfill cannot create a missing versioned
+manifest. Dry-run the game publisher with the original build first.

@@ -19,6 +19,7 @@
     "keys:check": "node scripts/check-updater-keys.cjs",
     "keys:generate": "node scripts/check-updater-keys.cjs --generate",
     "publish:game": "node scripts/publish-game.mjs",
+    "catalog:check": "node scripts/check-catalog.mjs",
     "publish:catalog": "node scripts/publish-catalog.mjs",
     "publish:meta": "node scripts/publish-metadata.mjs",
     "publish:news": "node scripts/publish-news.mjs",
