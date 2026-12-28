@@ -65,3 +65,27 @@ it('permits a retry only for the same install payload', () => {
   );
   expect(sameBuild(build, { ...build, platforms: {} })).toBe(false);
 });
+
+it('copies only matching bytes from an older version and skips only existing targets', () => {
+  const old = [
+    { path: 'keep', hash: 'a' },
+    { path: 'change', hash: 'b' },
+    { path: 'removed', hash: 'c' },
+  ];
+  const local = [
+    old[0],
+    { path: 'change', hash: 'd' },
+    { path: 'new', hash: 'a' },
+    { path: 'unknown' },
+  ];
+  expect(planUpload(local, [], old)).toEqual({
+    copy: ['keep'],
+    upload: ['change', 'new', 'unknown'],
+    skipped: [],
+  });
+  expect(planUpload(local, local, old)).toEqual({
+    copy: [],
+    upload: ['unknown'],
+    skipped: ['keep', 'change', 'new'],
+  });
+});

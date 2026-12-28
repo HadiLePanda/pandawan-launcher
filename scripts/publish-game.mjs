@@ -21,7 +21,7 @@ import {
   r2Config,
   run,
   S3,
-  uploadFiles,
+  upload,
 } from './lib/r2.mjs';
 import { parseArgs } from './lib/args.mjs';
 import { catalogGameId } from './lib/catalog-edit.mjs';
@@ -164,33 +164,20 @@ if (published.status === 'signed' && !sameBuild(publishedManifest, localManifest
   fail('This version already has a different build. Publish a new version.');
 }
 
-// A version that already has a manifest is published, and its bytes are served under an
-// immutable cache header: a client that has it keeps the manifest it first saw, so
-// different files would be checked against the old hashes and fail its install.
-//
-// A publish that died halfway is not this case: the manifest is uploaded last, so a
-// version with no manifest is free to redo, and --force covers everything else.
 if (publishedManifest && !args.force) {
-  fail(
-    `${versionPrefix}/manifest.json already exists.\n` +
-      `  A published version is immutable: a client that already has ${args.version} keeps\n` +
-      '  the manifest it first saw, and different bytes would be checked against the hashes\n' +
-      '  in that old copy, so their install fails instead of updating.\n' +
-      '  Publish a new version, or pass --force if the files are byte-for-byte identical.'
-  );
+  fail(`${versionPrefix} already exists. Use --force to retry the identical build.`);
 }
 
-// Per-platform "what is current" pointer. A channel has one immutable manifest
-// per version, but platforms ship independently, so a flat manifest.json cannot
-// say "windows is on 0.4.0, mac is still on 0.3.9". latest.json carries that,
-// and the client reads its own platform's entry to decide which version to
-// fetch.
-const platformNames = asList(args.platform).map((spec) => spec.split('=')[0].trim().toLowerCase());
-
-// A run with no --platform is a flat, pre-platform manifest. Attribute it to
-// windows: that is the only platform ever published that way, and leaving it
-// unattributed would make every client on mac grey out.
-const attributed = platformNames.length > 0 ? platformNames : ['windows'];
+const targets = platformSpecs.length
+  ? platformSpecs.map((spec) => {
+      const separator = spec.indexOf('=');
+      return {
+        platform: spec.slice(0, separator).trim().toLowerCase(),
+        dir: path.resolve(spec.slice(separator + 1).trim()),
+      };
+    })
+  : [{ platform: null, dir: inputDir }];
+const attributed = targets.map(({ platform }) => platform ?? 'windows');
 
 const pinsUrl = `${cdnOrigin}/${prefix}/latest.json`;
 const pins = await fetchSignedDocument(pinsUrl, publicKeyPath(repoRoot));
@@ -199,47 +186,68 @@ const refusal = adoptionRefusal(pins, {
   migration: 'Verify the live platform pins before re-signing latest.json',
 });
 if (refusal) fail(refusal);
-const latest = nextPins(pins.status === 'missing' ? {} : JSON.parse(pins.text), attributed, {
+const current = pins.status === 'missing' ? {} : JSON.parse(pins.text);
+const latest = nextPins(current, attributed, {
   version: args.version,
   build: Number(args['build-number']),
 });
 
-// Files first, manifest last: the manifest is what tells a client a build
-// exists, so publishing it first would let someone resolve a manifest whose
-// files are not there yet.
-// Clear any half-finished upload from a previous interrupted run first; those
-// parts are billed and are not visible to s3 ls. Skipped on a dry run: aborting
-// uploads is a real change to the bucket.
-if (!dryRun) abortStaleMultipartUploads(`${prefix}/`, { endpoint, bucket });
-const targets = platformSpecs.length
-  ? platformSpecs.map((spec, index) => ({
-      platform: platformNames[index],
-      dir: path.resolve(spec.slice(spec.indexOf('=') + 1).trim()),
-    }))
-  : [{ platform: null, dir: inputDir }];
+const sources = new Map();
+async function previousBuild(version) {
+  if (!version || publishedManifest || version === args.version || args['full-upload']) return null;
+  if (!sources.has(version)) {
+    const url = `${cdnOrigin}/${prefix}/${version}/manifest.json`;
+    const read = await fetchSignedDocument(url, publicKeyPath(repoRoot));
+    const manifest = read.status === 'signed' ? JSON.parse(read.text) : null;
+    const valid = manifest?.game_id === gameId && manifest.version === version;
+    if (!valid) console.warn(`No verified source for ${version}. Uploading local files.`);
+    sources.set(version, valid ? manifest : null);
+  }
+  return sources.get(version);
+}
+
+const plans = [];
 for (const { platform, dir } of targets) {
-  if (!existsSync(dir)) {
-    fail(`--platform ${platform} directory does not exist: ${dir}`);
-  }
+  const name = platform ?? 'windows';
   const local = manifestFiles(localManifest, platform);
-  if (local.length === 0) {
-    fail(
-      `the generated manifest lists no files for ${platform}; refusing to publish an empty build.`
-    );
-  }
-  const { upload: changed, skipped } = planUpload(
+  if (!local.length) fail(`No files for ${name}.`);
+  const previous = await previousBuild(current[name]?.version);
+  const sourcePlatform = previous?.platforms ? name : null;
+  const plan = planUpload(
     local,
-    manifestFiles(publishedManifest, platform)
+    manifestFiles(publishedManifest, platform),
+    manifestFiles(previous, sourcePlatform)
   );
-  console.log(
-    `  ${platform ?? 'windows'}: ${path.relative(repoRoot, dir) || '.'} - ${changed.length} to upload, ${skipped.length} already published`
-  );
-  if (dryRun) continue;
   const target = platform ? `${versionPrefix}/${platform}` : versionPrefix;
-  uploadFiles(dir, changed, S3.s3Uri(bucket, target), {
-    endpoint,
-    cacheControl: IMMUTABLE,
-  });
+  const source =
+    previous && `${prefix}/${previous.version}${sourcePlatform ? '/' + sourcePlatform : ''}`;
+  console.log(
+    `  ${name}: ${plan.upload.length} to upload, ${plan.copy.length} to copy in R2, ${plan.skipped.length} already published`
+  );
+  plans.push({ dir, target, source, plan });
+}
+
+if (!dryRun) {
+  abortStaleMultipartUploads(`${versionPrefix}/`, { endpoint, bucket });
+  for (const { dir, target, source, plan } of plans) {
+    for (const file of plan.copy) {
+      try {
+        upload(S3.s3Uri(bucket, `${source}/${file}`), S3.s3Uri(bucket, `${target}/${file}`), {
+          endpoint,
+          throwOnFailure: true,
+        });
+      } catch {
+        console.warn(`Copy failed for ${file}. Uploading local bytes.`);
+        plan.upload.push(file);
+      }
+    }
+    for (const file of plan.upload) {
+      upload(path.join(dir, file), S3.s3Uri(bucket, `${target}/${file}`), {
+        endpoint,
+        cacheControl: IMMUTABLE,
+      });
+    }
+  }
 }
 
 // The manifest also goes inside the version directory, and this is what makes

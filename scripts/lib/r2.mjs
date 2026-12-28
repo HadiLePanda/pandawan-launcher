@@ -118,45 +118,6 @@ export function upload(source, key, { endpoint, cacheControl, contentType, throw
   run('aws', args, `Uploading ${path.basename(source)} -> ${key}`, { throwOnFailure });
 }
 
-/**
- * Upload a directory tree to a key prefix.
- *
- * `cp --recursive` and deliberately not `sync`: sync lists the destination to
- * decide what to skip, which needs ListObjects. Uploading what it is given needs
- * only PutObject, so a publishing token can stay narrow.
- */
-export function uploadDir(sourceDir, keyPrefix, { endpoint, cacheControl } = {}) {
-  const args = [
-    's3',
-    'cp',
-    sourceDir,
-    keyPrefix,
-    '--recursive',
-    '--endpoint-url',
-    endpoint,
-    '--no-progress',
-  ];
-  if (cacheControl) args.push('--cache-control', cacheControl);
-  run('aws', args, `Uploading ${path.basename(sourceDir)}/ -> ${keyPrefix}/`);
-}
-
-/**
- * Upload the named files from a directory, one object at a time.
- *
- * The caller decides what to send (the manifest does), so this neither lists the
- * destination to diff it nor re-sends a tree that has not changed.
- */
-export function uploadFiles(sourceDir, relativePaths, keyPrefix, { endpoint, cacheControl } = {}) {
-  // Callers pass a prefix that may or may not end in a slash, and appending one
-  // blindly produced keys like `.../windows//Game.exe`. S3 treats the empty segment
-  // as part of the key, so the manifest's URL and the stored object disagreed and
-  // every per-platform file 404ed. Normalise here rather than at each call site.
-  const base = keyPrefix.endsWith('/') ? keyPrefix.slice(0, -1) : keyPrefix;
-  for (const relative of relativePaths) {
-    upload(path.join(sourceDir, relative), `${base}/${relative}`, { endpoint, cacheControl });
-  }
-}
-
 export const NO_CACHE = 'no-cache, no-store, must-revalidate';
 export const IMMUTABLE = 'public, max-age=31536000, immutable';
 
