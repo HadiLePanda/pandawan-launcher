@@ -1,0 +1,140 @@
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { verifySignedFile } from '../lib/minisign-verify.mjs';
+import { tauriCliPath } from '../lib/updater-key.mjs';
+
+const root = mkdtempSync(path.join(tmpdir(), 'launcher-release-'));
+const local = (name: string) => path.join(root, name);
+const read = (name: string) => readFileSync(local(name), 'utf8');
+const key = local('src-tauri/.secrets/updater.key');
+const pub = local('src-tauri/updater.pub');
+const cli = tauriCliPath(process.cwd());
+const env = {
+  ...process.env,
+  TAURI_SIGNING_PRIVATE_KEY: '',
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '',
+  R2_BUCKET: 'test',
+  R2_ACCOUNT_ID: 'fake',
+  R2_ACCESS_KEY_ID: 'fake',
+  R2_SECRET_ACCESS_KEY: 'fake',
+  R2_CDN_ORIGIN: 'https://test.invalid',
+};
+
+beforeAll(() => {
+  for (const file of [
+    'scripts/lib',
+    'scripts/generate-manifest.py',
+    'scripts/publish-game.mjs',
+    'scripts/publish-launcher.mjs',
+    'src-tauri/tauri.conf.json',
+  ]) {
+    cpSync(file, local(file), { recursive: true });
+  }
+  mkdirSync(path.dirname(key), { recursive: true });
+  mkdirSync(path.dirname(tauriCliPath(root)), { recursive: true });
+  writeFileSync(tauriCliPath(root), 'require(' + JSON.stringify(cli) + ')');
+  execFileSync(process.execPath, [cli, 'signer', 'generate', '--ci', '-w', key], {
+    cwd: root,
+    env,
+    stdio: 'pipe',
+  });
+  cpSync(key + '.pub', pub);
+}, 30000);
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+function publish(script: string, args: string[]) {
+  return execFileSync(
+    process.execPath,
+    [
+      '--import',
+      new URL('./offline.mjs', import.meta.url).href,
+      'scripts/publish-' + script + '.mjs',
+      ...args,
+    ],
+    { cwd: root, env, encoding: 'utf8', stdio: 'pipe' }
+  );
+}
+function signed(name: string) {
+  const file = local('bucket/' + name);
+  expect(verifySignedFile(file, file + '.sig', pub)).toBe(true);
+  return JSON.parse(read('bucket/' + name));
+}
+
+it('publishes two independent builds, retries a failed copy and rejects tampered pins', () => {
+  mkdirSync(local('game'));
+  writeFileSync(local('game/Demo.exe'), 'v1');
+  writeFileSync(local('game/data.bin'), 'unchanged');
+  writeFileSync(local('game/skip.txt'), 'excluded');
+  const game = (build: number, ...extra: string[]) =>
+    publish('game', [
+      '--game-id',
+      'demo',
+      '--channel',
+      'stable',
+      '--version',
+      '1.0.' + build,
+      '--build-number',
+      String(build),
+      '--executable',
+      'Demo.exe',
+      '--input-dir',
+      'game',
+      '--exclude',
+      'skip.txt',
+      ...extra,
+    ]);
+  game(1, '--dry-run');
+  expect(existsSync(local('bucket/games'))).toBe(false);
+  game(1);
+  const base = 'games/demo/stable/';
+  expect(signed(base + '1.0.1/manifest.json').files).toHaveLength(2);
+  expect(existsSync(local('bucket/' + base + '1.0.1/skip.txt'))).toBe(false);
+  writeFileSync(local('game/Demo.exe'), 'v2');
+  const blocked = local('bucket/' + base + '1.0.2/Demo.exe');
+  mkdirSync(blocked, { recursive: true });
+  expect(() => game(2)).toThrow();
+  expect(signed(base + 'latest.json').windows.build).toBe(1);
+  expect(existsSync(local('bucket/' + base + '1.0.2/manifest.json'))).toBe(false);
+  rmSync(blocked, { recursive: true });
+  game(2);
+  expect(read('calls')).toContain('copy s3://test/' + base + '1.0.2/data.bin');
+  expect(read('calls')).not.toContain('put s3://test/' + base + '1.0.2/data.bin');
+  expect(read('bucket/' + base + '1.0.2/Demo.exe')).toBe('v2');
+  expect(read('bucket/' + base + '1.0.1/Demo.exe')).toBe('v1');
+  rmSync(local('bucket/' + base + '1.0.2/data.bin'));
+  game(3);
+  expect(read('bucket/' + base + '1.0.3/data.bin')).toBe('unchanged');
+  expect(signed(base + 'latest.json').windows.build).toBe(3);
+  const calls = read('calls');
+  writeFileSync(local('bucket/' + base + 'latest.json'), '{}');
+  expect(() => game(4)).toThrow(/does not match/);
+  expect(read('calls')).toBe(calls);
+}, 60000);
+
+it('repairs a launcher release from page two and preserves the other platform', () => {
+  mkdirSync(local('bucket/launcher'), { recursive: true });
+  writeFileSync(
+    local('bucket/launcher/latest.json'),
+    JSON.stringify({
+      version: '1.0.0',
+      platforms: { 'darwin-aarch64': { url: 'mac', signature: 'test' } },
+    })
+  );
+  publish('launcher', ['--tag', 'v1.0.0', '--confirm']);
+  const manifest = JSON.parse(read('bucket/launcher/latest.json'));
+  expect(manifest.platforms['darwin-aarch64'].url).toBe('mac');
+  expect(manifest.platforms['windows-x86_64'].url).toMatch(/launcher\/Demo-setup.exe$/);
+  expect(read('bucket/launcher/Demo-setup.exe')).toBe('installer');
+  expect(signed('launcher/downloads.json').platforms.windows).toHaveLength(1);
+}, 30000);
