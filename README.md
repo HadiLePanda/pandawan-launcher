@@ -78,15 +78,18 @@ process gets its own console window instead of a truncated log panel.
 ### CDN layout
 
 ```
-{origin}/launcher/catalog.json                  # which games exist
+{origin}/launcher/catalog.json                  # which games exist (+ .sig)
 {origin}/launcher/news.json
-{origin}/games/{id}/{channel}/manifest.json
-{origin}/games/{id}/{channel}/latest.json       # current version per platform
+{origin}/games/{id}/{channel}/manifest.json     # current build (+ .sig)
+{origin}/games/{id}/{channel}/latest.json       # current version per platform (+ .sig)
 {origin}/games/{id}/{channel}/{version}/{platform}/...
 ```
 
-Build files live under a version-stamped path. A one-year immutable cache header is
-then correct. The manifest and catalog are mutable, so they are never cached.
+The launcher verifies the minisign signature of each catalog, manifest and game
+index. It rejects documents with missing or invalid signatures.
+
+Versioned build files are immutable. The launcher caches mutable documents for
+one hour. A failed network read can reuse an older verified copy.
 
 `latest.json` exists because platforms ship independently. A flat `manifest.json`
 cannot say "Windows is on 1.2.0, but macOS is on 1.1.0".
@@ -125,8 +128,9 @@ talks to R2 over the S3-compatible API. No AWS account is necessary.
 
 ## Self-updates
 
-`npm run release -- minor` bumps the version, tags and pushes; the tag cuts the
-release. CI then builds, signs and publishes Windows and macOS.
+`npm run release -- patch` previews a patch release. Add `--confirm` to commit
+the bump and push the branch and tag. The tag starts the Windows and macOS
+builds in CI.
 [docs/RELEASE.md](docs/RELEASE.md) is the full checklist.
 
 - `src-tauri/updater.pub` is the source of truth for the public key.
