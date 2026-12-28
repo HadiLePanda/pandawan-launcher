@@ -164,6 +164,8 @@ impl PatchManager {
         let base = reqwest::Url::parse(&base_url)
             .map_err(|e| PatchError::Other(format!("Invalid base URL '{}': {}", base_url, e)))?;
         let mut download_tasks = Vec::new();
+        let mut required = 0_u64;
+        let mut total = 0_u64;
         for file in &files_to_update {
             let relative_url = validate_download_url(&base_url, &file.url)?;
             let url = base
@@ -178,11 +180,21 @@ impl PatchManager {
             if dest_path.is_symlink() {
                 return Err(PatchError::PathNotAllowed(dest_path.display().to_string()));
             }
-            if dest_path.metadata().is_ok_and(|m| m.len() == file.size)
+            let existing = match dest_path.metadata() {
+                Ok(meta) => meta.len(),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
+                Err(e) => return Err(e.into()),
+            };
+            if existing == file.size
+                && dest_path.exists()
                 && compute_file_hash(&dest_path).await? == file.hash
             {
                 continue;
             }
+            total = total
+                .checked_add(file.size)
+                .ok_or_else(|| PatchError::Other("Download size overflow".into()))?;
+            required += file.size.saturating_sub(existing);
             download_tasks.push(FileDownloadTask {
                 url,
                 dest_path,
@@ -191,11 +203,21 @@ impl PatchManager {
             });
         }
 
+        if required > 0 {
+            let available = fs4::available_space(&staging)?;
+            if required > available {
+                self.state.lock().await.status = PatchState::Error;
+                return Err(PatchError::Other(format!(
+                    "Insufficient disk space in {}. Need {required} bytes, {available} available.",
+                    parent.display()
+                )));
+            }
+        }
         {
             let mut state = self.state.lock().await;
             state.status = PatchState::Downloading;
             state.progress.total_files = download_tasks.len();
-            state.progress.total_bytes = download_tasks.iter().map(|f| f.size).sum();
+            state.progress.total_bytes = total;
         }
         let total_files = download_tasks.len();
         let dm = self.download_manager.read().await;

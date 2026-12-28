@@ -821,6 +821,13 @@ async fn failed_updates_preserve_the_previous_build_and_allow_retry() {
         )
     };
 
+    let mut oversized = manifest.clone();
+    oversized.files[0].size = u64::MAX;
+    let error = run(oversized).await.unwrap_err();
+    assert!(error.to_string().contains("Insufficient disk space"));
+    assert_eq!(fs::read(&exe).unwrap(), b"game exe v1");
+    assert_eq!(fs::read(&previous_record).unwrap(), record);
+
     let mut missing = manifest.clone();
     missing.files[0].url = "missing".into();
     let _missing = server
