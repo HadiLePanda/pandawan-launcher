@@ -504,7 +504,7 @@ pub fn save_installation(
     let file_path = installs_dir.join(format!("{}.json", installation.game_id));
     let json = serde_json::to_string_pretty(installation)?;
 
-    swap::write_atomic(&file_path, json.as_bytes())?;
+    crate::persistence::write_atomic(&file_path, json.as_bytes())?;
     Ok(())
 }
 

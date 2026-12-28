@@ -12,6 +12,7 @@ pub mod download;
 pub mod manifest_signature;
 pub mod patch;
 pub mod path_utils;
+mod persistence;
 pub mod tray;
 pub mod types;
 pub mod version_floor;
@@ -626,19 +627,18 @@ async fn save_settings(
         .app_data_dir()
         .map_err(|e| LauncherError::Io(e.to_string()))?;
 
-    save_settings_to_disk(&app_data_dir, &new_settings)
-        .map_err(|e| LauncherError::Validation(e.to_string()))?;
-
-    let mut settings = state.settings.lock().await;
-    *settings = new_settings.clone();
+    let settings = update_settings(&state.settings, &app_data_dir, |current| {
+        *current = new_settings;
+    })
+    .await?;
 
     // The download limits are read by the patch manager, not from settings, so a
     // save has to hand them over or they would only take effect on a restart.
     state
         .patch_manager
         .reconfigure(
-            new_settings.max_concurrent_downloads,
-            new_settings.max_download_speed,
+            settings.max_concurrent_downloads,
+            settings.max_download_speed,
         )
         .await;
 
@@ -647,18 +647,11 @@ async fn save_settings(
         .0
         .lock()
         .unwrap()
-        .close_to_tray = new_settings.close_to_tray;
+        .close_to_tray = settings.close_to_tray;
 
     Ok(())
 }
 
-/// Set the one-time tray hint flag without rewriting the rest of the settings.
-///
-/// save_settings replaces the whole object, so a caller that only wants to record
-/// "the hint was delivered" has to send a full settings object it read earlier.
-/// Anything the user changed between that read and this write comes back, which is
-/// how a background flag silently reverted a setting. Reading the live value under
-/// the same lock and writing back a single field cannot do that.
 #[tauri::command]
 #[specta::specta]
 async fn mark_tray_hint_shown(
@@ -670,12 +663,25 @@ async fn mark_tray_hint_shown(
         .app_data_dir()
         .map_err(|e| LauncherError::Io(e.to_string()))?;
 
-    let mut settings = state.settings.lock().await;
-    settings.tray_hint_shown = true;
-    save_settings_to_disk(&app_data_dir, &settings)
-        .map_err(|e| LauncherError::Validation(e.to_string()))?;
+    update_settings(&state.settings, &app_data_dir, |s| s.tray_hint_shown = true)
+        .await
+        .map(drop)
+}
 
-    Ok(())
+// Keep the guard until the caller has applied the same snapshot to the tray and downloader.
+async fn update_settings<'a>(
+    settings: &'a Mutex<LauncherSettings>,
+    data: &std::path::Path,
+    edit: impl FnOnce(&mut LauncherSettings),
+) -> Result<tokio::sync::MutexGuard<'a, LauncherSettings>, LauncherError> {
+    let mut current = settings.lock().await;
+    let mut next = current.clone();
+    edit(&mut next);
+    // A settings dialog opened before the hint appeared still holds false.
+    next.tray_hint_shown |= current.tray_hint_shown;
+    save_settings_to_disk(data, &next).map_err(|e| LauncherError::Validation(e.to_string()))?;
+    *current = next;
+    Ok(current)
 }
 
 /// The games folder that installs use when the setting is empty.
@@ -857,13 +863,7 @@ fn save_settings_to_disk(
     let settings_path = app_data_dir.join("settings.json");
     let json = serde_json::to_string_pretty(settings)?;
 
-    // Written to a sibling and renamed into place. Truncating the real file first
-    // means a crash or a full disk mid-write leaves unparseable JSON that load
-    // then rejects forever, losing every setting with no way back.
-    let tmp_path = app_data_dir.join("settings.json.tmp");
-    std::fs::write(&tmp_path, json)?;
-    std::fs::rename(&tmp_path, &settings_path)?;
-
+    persistence::write_atomic(&settings_path, json.as_bytes())?;
     Ok(())
 }
 
@@ -1652,6 +1652,45 @@ mod tests {
         std::fs::create_dir_all(&escape).unwrap();
 
         assert!(assert_path_inside_root(&escape, &allowed_root).is_err());
+    }
+
+    #[tokio::test]
+    async fn concurrent_settings_edits_preserve_the_tray_hint_and_disk_snapshot() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let settings = Mutex::new(LauncherSettings::default());
+        let mut dialog = settings.lock().await.clone();
+        dialog.close_to_tray = false;
+        let held = settings.lock().await;
+        let (hint, save, ()) = tokio::join!(
+            biased;
+            async { update_settings(&settings, data, |s| s.tray_hint_shown = true).await.map(drop) },
+            async { update_settings(&settings, data, |s| *s = dialog).await.map(drop) },
+            async { drop(held) }
+        );
+        hint.unwrap();
+        save.unwrap();
+        let saved = load_settings(data).await.unwrap();
+        assert!(saved.tray_hint_shown);
+        assert!(!saved.close_to_tray);
+        assert_eq!(*settings.lock().await, saved);
+    }
+
+    #[tokio::test]
+    async fn failed_settings_write_keeps_memory_and_disk_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let original = LauncherSettings::default();
+        save_settings_to_disk(data, &original).unwrap();
+        let settings = Mutex::new(original.clone());
+        std::fs::create_dir(data.join("settings.json.tmp")).unwrap();
+        assert!(
+            update_settings(&settings, data, |s| s.tray_hint_shown = true)
+                .await
+                .is_err()
+        );
+        assert_eq!(*settings.lock().await, original);
+        assert_eq!(load_settings(data).await.unwrap(), original);
     }
 
     #[tokio::test]
