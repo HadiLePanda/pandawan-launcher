@@ -574,25 +574,37 @@ async fn uninstall_game(
         games_root(&settings)
     };
 
-    patch::recover(&app_data_dir, &allowed_root.join(&game_id), &game_id)?;
-    if let Some(installation) = load_installation(&app_data_dir, &game_id)? {
-        // Safety check: refuse to delete paths outside the configured games root
-        assert_path_inside_root(&installation.install_path, &allowed_root)?;
+    uninstall_files(&app_data_dir, &allowed_root, &game_id)
+}
 
-        if installation.install_path.exists() {
-            std::fs::remove_dir_all(&installation.install_path)?;
-        }
-
-        let install_file = app_data_dir
-            .join("installations")
-            .join(format!("{}.json", game_id));
-        if install_file.exists() {
-            std::fs::remove_file(install_file)?;
+fn uninstall_files(
+    data: &std::path::Path,
+    root: &std::path::Path,
+    id: &str,
+) -> Result<(), LauncherError> {
+    let id = validate_game_id(id).map_err(|e| LauncherError::Validation(e.to_string()))?;
+    let expected = root.join(&id);
+    let invalid = || LauncherError::PathNotAllowed {
+        path: expected.display().to_string(),
+    };
+    if expected.try_exists()? {
+        let meta = std::fs::symlink_metadata(&expected)?;
+        if !meta.is_dir() || expected.canonicalize()? != root.canonicalize()?.join(&id) {
+            return Err(invalid());
         }
     }
-
-    if let Err(err) = patch::discard_partials(&allowed_root, &game_id) {
-        eprintln!("Could not remove partial downloads for {game_id}: {err}");
+    patch::recover(data, &expected, &id)?;
+    if let Some(record) = load_installation(data, &id)? {
+        if record.game_id != id || record.install_path != expected {
+            return Err(invalid());
+        }
+        if expected.try_exists()? {
+            std::fs::remove_dir_all(&expected)?;
+        }
+        std::fs::remove_file(data.join("installations").join(format!("{id}.json")))?;
+    }
+    if let Err(err) = patch::discard_partials(root, &id) {
+        eprintln!("Could not remove partial downloads for {id}: {err}");
     }
     Ok(())
 }
@@ -1420,47 +1432,52 @@ mod tests {
     }
 
     #[test]
-    fn test_uninstall_game_logic() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let app_data_dir = temp_dir.path();
-        let install_dir = temp_dir.path().join("games").join("uninstall-test");
-
-        // Create installation
-        std::fs::create_dir_all(&install_dir).unwrap();
-        let game_file = install_dir.join("game.exe");
-        std::fs::write(&game_file, "game content").unwrap();
-
-        let installation = GameInstallation {
-            game_id: "uninstall-test".to_string(),
-            installed_version: "1.0.0".to_string(),
-            installed_build: 1,
-            install_path: install_dir.clone(),
-            installed_files: HashMap::new(),
-            installed_at: chrono::Utc::now(),
-            last_played: None,
-            total_playtime_seconds: 0,
-            executable: "game.exe".to_string(),
-            channel: "stable".to_string(),
-        };
-
-        save_installation(app_data_dir, &installation).unwrap();
-
-        // Verify files exist
-        assert!(install_dir.exists());
-        assert!(game_file.exists());
-
-        // Simulate uninstall
-        if installation.install_path.exists() {
-            let _ = std::fs::remove_dir_all(&installation.install_path);
+    fn uninstall_only_removes_the_requested_game() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let root = data.join("games");
+        let mut game = inst(1, "stable");
+        let id = "chan-test";
+        let target = root.join(id);
+        let sibling = root.join("other");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::create_dir(&sibling).unwrap();
+        std::fs::write(sibling.join("save"), "keep").unwrap();
+        for path in [&root, &sibling, data] {
+            game.install_path = path.to_owned();
+            save_installation(data, &game).unwrap();
+            assert!(uninstall_files(data, &root, id).is_err());
+            assert!(target.exists() && sibling.join("save").exists());
         }
-        let install_file = app_data_dir
-            .join("installations")
-            .join("uninstall-test.json");
-        let _ = std::fs::remove_file(&install_file);
+        game.install_path = target.clone();
+        game.game_id = "other".into();
+        std::fs::write(
+            data.join("installations/chan-test.json"),
+            serde_json::to_vec(&game).unwrap(),
+        )
+        .unwrap();
+        assert!(uninstall_files(data, &root, id).is_err());
+        assert!(target.exists());
+        game.game_id = id.into();
+        save_installation(data, &game).unwrap();
+        uninstall_files(data, &root, id).unwrap();
+        assert!(!target.exists());
+        assert!(load_installation(data, id).unwrap().is_none());
+        assert!(sibling.join("save").exists());
+    }
 
-        // Verify files are gone
-        assert!(!install_dir.exists());
-        assert!(!install_file.exists());
+    #[cfg(unix)]
+    #[test]
+    fn uninstall_rejects_link_to_another_game() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let mut game = inst(1, "stable");
+        game.install_path = root.join(&game.game_id);
+        std::fs::create_dir(root.join("other")).unwrap();
+        std::os::unix::fs::symlink(root.join("other"), &game.install_path).unwrap();
+        save_installation(root, &game).unwrap();
+        assert!(uninstall_files(root, root, &game.game_id).is_err());
+        assert!(game.install_path.exists());
     }
 
     // =========================================================================
