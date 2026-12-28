@@ -99,7 +99,8 @@ export function BuildsTab({ gameId, channel, scope, onPublished }: GameTabProps)
   if (!version.trim()) missing.push('a version');
   if (!buildNumber.trim()) missing.push('a build number');
   if (!executable.trim()) missing.push('an executable name');
-  if (!inputDir.trim() && !PLATFORMS.some((p) => platformDirs[p]?.trim())) {
+  const hasPlatforms = PLATFORMS.some((p) => platformDirs[p]?.trim());
+  if (!inputDir.trim() && !hasPlatforms) {
     missing.push('an input directory or at least one platform directory');
   }
 
@@ -142,7 +143,6 @@ export function BuildsTab({ gameId, channel, scope, onPublished }: GameTabProps)
         executable: executable.trim(),
         inputDir: inputDir.trim(),
         platforms,
-        // The server's publisher reads --dry-run and writes nothing without it.
         dryRun,
       },
       (chunk) => setLog((prev) => prev + chunk)
@@ -264,6 +264,7 @@ export function BuildsTab({ gameId, channel, scope, onPublished }: GameTabProps)
           <TextInput
             id="build-input"
             className="font-mono"
+            disabled={hasPlatforms}
             value={inputDir}
             placeholder="C:\\Builds\\out"
             onChange={(event) => setInputDir(event.target.value)}
@@ -285,6 +286,7 @@ export function BuildsTab({ gameId, channel, scope, onPublished }: GameTabProps)
               <TextInput
                 id={`build-${platform}`}
                 className="font-mono"
+                disabled={Boolean(inputDir.trim())}
                 value={platformDirs[platform] ?? ''}
                 placeholder="(unused)"
                 onChange={(event) =>

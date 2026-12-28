@@ -19,6 +19,7 @@
  * (--icon-file) or an already-hosted URL (--icon-url).
  */
 
+import { createStaging } from './lib/staging.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -251,7 +252,7 @@ export async function publishMetadata(argv) {
     );
   }
 
-  const staging = path.join(repoRoot, 'dist');
+  const staging = createStaging();
   const manifestPath = path.join(staging, 'meta-manifest.json');
   const catalogPath = path.join(staging, 'meta-catalog.json');
 
@@ -289,8 +290,6 @@ export async function publishMetadata(argv) {
       `${JSON.stringify(catalog, null, 2)}\n`
     );
   } finally {
-    // Transport detail, not state. A stale manifest left in dist/ could be
-    // picked up by a later build.
     for (const file of [manifestPath, catalogPath, `${manifestPath}.sig`, `${catalogPath}.sig`]) {
       rmSync(file, { force: true });
     }

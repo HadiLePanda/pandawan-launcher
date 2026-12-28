@@ -151,9 +151,7 @@ function dashboardToken() {
   return minted;
 }
 
-// Staged artwork lives under dist/ so a rebuild clears it; a stale file would be
-// offered as the operator's current choice.
-const artStagingDir = path.join(repoRoot, 'dist', 'artwork-staging');
+const artStagingDir = path.join(repoRoot, '.publish', 'artwork-staging');
 rm(artStagingDir, { recursive: true, force: true }).catch(() => {});
 
 // Whether the React dashboard app has been built. Checked once at startup so a
@@ -1242,12 +1240,9 @@ async function readLocalCatalog() {
  * Upload a catalog document the way publish-catalog.mjs does: the same
  * upload(..., NO_CACHE, application/json) call, so the cache-control header - the
  * difference between a publish players see and one they do not - cannot drift.
- * upload() shells out to `aws s3 cp`, so the document lands in dist/ beside the
- * publisher's staging file and is removed afterwards; a leftover copy could be
- * picked up by a build or read as though it were published.
  */
 async function uploadCatalog(catalog) {
-  const staging = path.join(repoRoot, 'dist');
+  const staging = path.join(repoRoot, '.publish');
   const mergedPath = path.join(staging, 'catalog-dashboard.json');
   await mkdir(staging, { recursive: true });
   try {

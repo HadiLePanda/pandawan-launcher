@@ -8,6 +8,7 @@
  * Credentials come from .env (gitignored) or the environment.
  */
 
+import { createStaging } from './lib/staging.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -20,16 +21,17 @@ import {
   r2Config,
   run,
   S3,
-  uploadDir,
   uploadFiles,
 } from './lib/r2.mjs';
 import { parseArgs } from './lib/args.mjs';
 import { catalogGameId } from './lib/catalog-edit.mjs';
 import { CHANNELS } from './lib/metadata-fields.mjs';
-import { manifestFiles, planUpload } from './lib/upload-plan.mjs';
+import { manifestFiles, planUpload, sameBuild } from './lib/upload-plan.mjs';
 import { checkReleaseKey, signFile } from './lib/manifest-sign.mjs';
 import { signAndUploadDocument, uploadSignedDocument } from './lib/signed-upload.mjs';
-import { secretKeyPath } from './lib/updater-key.mjs';
+import { nextPins } from './lib/game-pins.mjs';
+import { fetchSignedDocument, adoptionRefusal } from './lib/signed-document.mjs';
+import { publicKeyPath, secretKeyPath } from './lib/updater-key.mjs';
 
 const REQUIRED = ['game-id', 'channel', 'version', 'build-number', 'executable'];
 
@@ -66,12 +68,13 @@ const gameId = gameIdCheck.id;
 
 // --platform carries its own directory per platform, so --input-dir is only
 // required for a single-platform (flat) publish.
+if (args['input-dir'] && platformSpecs.length) fail('Choose either --input-dir or --platform.');
 if (!args['input-dir'] && platformSpecs.length === 0) {
   fail('--input-dir is required when no --platform is given.');
 }
 
 const inputDir = args['input-dir'] ? path.resolve(args['input-dir']) : null;
-const manifestPath = path.resolve(args.output ?? path.join(repoRoot, 'dist', 'manifest.json'));
+const manifestPath = path.resolve(args.output ?? path.join(createStaging(), 'manifest.json'));
 
 if (inputDir && !existsSync(inputDir)) {
   fail(`--input-dir does not exist: ${inputDir}`);
@@ -85,7 +88,6 @@ if (!keyCheck.ok) fail(keyCheck.detail);
 
 const { bucket, cdnOrigin, endpoint } = r2Config();
 const prefix = `games/${gameId}/${channel}`;
-const s3Prefix = S3.s3Uri(bucket, prefix);
 
 // Build bytes go under a version-stamped directory so the IMMUTABLE cache header
 // is truthful — a client's cached copy can never be stale, because the bytes at
@@ -153,19 +155,13 @@ const localManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 // What this version already has, read rather than listed. The manifest is
 // uploaded last, so a version it describes is a version whose files are all
 // there - and a 404 only means nothing has been published yet.
-let publishedManifest = null;
-try {
-  const res = await fetch(`${cdnOrigin}/${versionPrefix}/manifest.json`);
-  if (res.ok) publishedManifest = await res.json();
-  else if (res.status !== 404) {
-    fail(
-      `could not read ${versionPrefix}/manifest.json (HTTP ${res.status}); refusing to guess which files are already published.`
-    );
-  }
-} catch (err) {
-  fail(
-    `could not read ${versionPrefix}/manifest.json (${err.message}); refusing to guess which files are already published.`
-  );
+const versionUrl = `${cdnOrigin}/${versionPrefix}/manifest.json`;
+const published = await fetchSignedDocument(versionUrl, publicKeyPath(repoRoot));
+const versionError = adoptionRefusal(published, { url: versionUrl });
+if (versionError) fail(versionError);
+const publishedManifest = published.status === 'missing' ? null : JSON.parse(published.text);
+if (published.status === 'signed' && !sameBuild(publishedManifest, localManifest)) {
+  fail('This version already has a different build. Publish a new version.');
 }
 
 // A version that already has a manifest is published, and its bytes are served under an
@@ -184,6 +180,30 @@ if (publishedManifest && !args.force) {
   );
 }
 
+// Per-platform "what is current" pointer. A channel has one immutable manifest
+// per version, but platforms ship independently, so a flat manifest.json cannot
+// say "windows is on 0.4.0, mac is still on 0.3.9". latest.json carries that,
+// and the client reads its own platform's entry to decide which version to
+// fetch.
+const platformNames = asList(args.platform).map((spec) => spec.split('=')[0].trim().toLowerCase());
+
+// A run with no --platform is a flat, pre-platform manifest. Attribute it to
+// windows: that is the only platform ever published that way, and leaving it
+// unattributed would make every client on mac grey out.
+const attributed = platformNames.length > 0 ? platformNames : ['windows'];
+
+const pinsUrl = `${cdnOrigin}/${prefix}/latest.json`;
+const pins = await fetchSignedDocument(pinsUrl, publicKeyPath(repoRoot));
+const refusal = adoptionRefusal(pins, {
+  url: pinsUrl,
+  migration: 'Verify the live platform pins before re-signing latest.json',
+});
+if (refusal) fail(refusal);
+const latest = nextPins(pins.status === 'missing' ? {} : JSON.parse(pins.text), attributed, {
+  version: args.version,
+  build: Number(args['build-number']),
+});
+
 // Files first, manifest last: the manifest is what tells a client a build
 // exists, so publishing it first would let someone resolve a manifest whose
 // files are not there yet.
@@ -191,10 +211,13 @@ if (publishedManifest && !args.force) {
 // parts are billed and are not visible to s3 ls. Skipped on a dry run: aborting
 // uploads is a real change to the bucket.
 if (!dryRun) abortStaleMultipartUploads(`${prefix}/`, { endpoint, bucket });
-for (const spec of platformSpecs) {
-  const separator = spec.indexOf('=');
-  const platform = spec.slice(0, separator).trim().toLowerCase();
-  const dir = path.resolve(spec.slice(separator + 1).trim());
+const targets = platformSpecs.length
+  ? platformSpecs.map((spec, index) => ({
+      platform: platformNames[index],
+      dir: path.resolve(spec.slice(spec.indexOf('=') + 1).trim()),
+    }))
+  : [{ platform: null, dir: inputDir }];
+for (const { platform, dir } of targets) {
   if (!existsSync(dir)) {
     fail(`--platform ${platform} directory does not exist: ${dir}`);
   }
@@ -209,23 +232,14 @@ for (const spec of platformSpecs) {
     manifestFiles(publishedManifest, platform)
   );
   console.log(
-    `  ${platform}: ${path.relative(repoRoot, dir) || '.'} - ${changed.length} to upload, ${skipped.length} already published`
+    `  ${platform ?? 'windows'}: ${path.relative(repoRoot, dir) || '.'} - ${changed.length} to upload, ${skipped.length} already published`
   );
   if (dryRun) continue;
-  uploadFiles(dir, changed, `${S3.s3Uri(bucket, `${versionPrefix}/${platform}`)}/`, {
+  const target = platform ? `${versionPrefix}/${platform}` : versionPrefix;
+  uploadFiles(dir, changed, S3.s3Uri(bucket, target), {
     endpoint,
     cacheControl: IMMUTABLE,
   });
-}
-
-if (inputDir) {
-  // A flat publish has no per-platform list to compare, so the tree goes up whole.
-  if (!dryRun) {
-    uploadDir(inputDir, `${S3.s3Uri(bucket, versionPrefix)}/`, {
-      endpoint,
-      cacheControl: IMMUTABLE,
-    });
-  }
 }
 
 // The manifest also goes inside the version directory, and this is what makes
@@ -235,13 +249,14 @@ if (inputDir) {
 // at that path, so it can be cached forever. Both manifest writes are skipped on
 // a dry run - the manifest IS the signal that a build is available.
 if (!dryRun) {
-  uploadSignedDocument(manifestPath, {
-    bucket,
-    key: `${versionPrefix}/manifest.json`,
-    endpoint,
-    cacheControl: IMMUTABLE,
-  });
-
+  if (!publishedManifest) {
+    uploadSignedDocument(manifestPath, {
+      bucket,
+      key: `${versionPrefix}/manifest.json`,
+      endpoint,
+      cacheControl: IMMUTABLE,
+    });
+  }
   // The channel-root copy is mutable and is the signal that a build is available,
   // so it is uploaded last and never cached. Older clients read only this.
   uploadSignedDocument(manifestPath, {
@@ -252,41 +267,7 @@ if (!dryRun) {
   });
 }
 
-// Per-platform "what is current" pointer. A channel has one immutable manifest
-// per version, but platforms ship independently, so a flat manifest.json cannot
-// say "windows is on 0.4.0, mac is still on 0.3.9". latest.json carries that,
-// and the client reads its own platform's entry to decide which version to
-// fetch.
-const platformNames = asList(args.platform).map((spec) => spec.split('=')[0].trim().toLowerCase());
-
-// A run with no --platform is a flat, pre-platform manifest. Attribute it to
-// windows: that is the only platform ever published that way, and leaving it
-// unattributed would make every client on mac grey out.
-const attributed = platformNames.length > 0 ? platformNames : ['windows'];
-
-let latest = {};
-try {
-  const res = await fetch(`${cdnOrigin}/${prefix}/latest.json`);
-  if (res.ok) {
-    const parsed = await res.json();
-    if (parsed && typeof parsed === 'object') latest = parsed;
-  } else if (res.status !== 404) {
-    fail(
-      `could not read ${prefix}/latest.json (HTTP ${res.status}); refusing to drop the other platforms' pins.`
-    );
-  }
-} catch (err) {
-  // Only a 404 means "nothing published yet"; a network error must not become an empty pointer.
-  fail(
-    `could not read ${prefix}/latest.json (${err.message}); refusing to drop the other platforms' pins.`
-  );
-}
-
-for (const platform of attributed) {
-  latest[platform] = { version: args.version, build: Number(args['build-number']) };
-}
-
-const latestPath = path.join(path.dirname(manifestPath), 'latest.json');
+const latestPath = path.join(createStaging(), 'latest.json');
 if (!dryRun) {
   writeFileSync(latestPath, `${JSON.stringify(latest, null, 2)}\n`);
 

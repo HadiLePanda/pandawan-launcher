@@ -27,6 +27,7 @@
  * in scripts/lib/news-merge.mjs.
  */
 
+import { createStaging } from './lib/staging.mjs';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,7 +78,7 @@ async function resignCatalog({ dryRun }) {
     return;
   }
 
-  const out = path.join(repoRoot, 'dist', 'catalog-resign.json');
+  const out = path.join(createStaging(), 'catalog-resign.json');
   try {
     writeFileSync(out, live.text);
     const signed = signAndUploadDocument(out, {
@@ -279,7 +280,7 @@ export async function publishCatalog(argv = []) {
   if (changed && !dryRun) {
     // upload() takes a path because `aws s3 cp` reads a file, so the merged
     // document has to land somewhere on disk first.
-    const staging = path.join(repoRoot, 'dist');
+    const staging = createStaging();
     const mergedPath = path.join(staging, 'catalog-merged.json');
     try {
       writeFileSync(mergedPath, `${JSON.stringify(catalog, null, 2)}\n`);
@@ -292,8 +293,6 @@ export async function publishCatalog(argv = []) {
       });
       if (!signed.ok) fail(signed.detail);
     } finally {
-      // Transport detail, not state. A stale copy left in dist/ could be picked
-      // up by a later build, or read by hand as if it were published.
       rmSync(mergedPath, { force: true });
       rmSync(`${mergedPath}.sig`, { force: true });
     }

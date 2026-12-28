@@ -10,6 +10,7 @@
  * id and delete the old item instead.
  */
 
+import { createStaging } from './lib/staging.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -277,7 +278,7 @@ export async function publishNews(argv) {
     );
   }
 
-  const stagedPath = path.join(repoRoot, 'dist', 'news-publish.json');
+  const stagedPath = path.join(createStaging(), 'news-publish.json');
 
   try {
     writeFileSync(stagedPath, `${JSON.stringify(nextFeed, null, 2)}\n`);
@@ -290,8 +291,6 @@ export async function publishNews(argv) {
       contentType: 'application/json',
     });
   } finally {
-    // Transport detail, not state. A stale feed left in dist/ could be picked up
-    // by a later build.
     rmSync(stagedPath, { force: true });
   }
 

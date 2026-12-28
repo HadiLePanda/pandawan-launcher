@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { manifestFiles, planUpload } from './upload-plan.mjs';
+import { manifestFiles, planUpload, sameBuild } from './upload-plan.mjs';
 
 const platformManifest = (files) => ({ platforms: { windows: { files } } });
 
@@ -54,4 +54,14 @@ describe('manifest files', () => {
   it('yields nothing for a manifest that does not exist', () => {
     expect(manifestFiles(null, 'windows')).toEqual([]);
   });
+});
+
+it('permits a retry only for the same install payload', () => {
+  const build = { build_number: 2, ...platformManifest([{ path: 'game', hash: 'a' }]) };
+  expect(sameBuild(build, { ...build, generated_at: 'later' })).toBe(true);
+  expect(sameBuild(build, { ...build, build_number: 3 })).toBe(false);
+  expect(sameBuild(build, { ...build, ...platformManifest([{ path: 'game', hash: 'b' }]) })).toBe(
+    false
+  );
+  expect(sameBuild(build, { ...build, platforms: {} })).toBe(false);
 });

@@ -15,6 +15,7 @@
  * Dry run unless --confirm is passed, like every other publish verb.
  */
 
+import { createStaging } from './lib/staging.mjs';
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
@@ -76,7 +77,7 @@ async function targets() {
     .map((game) => target(String(game.id), String(game.channel ?? 'stable')));
 }
 
-const staging = path.join(repoRoot, 'dist', 'resign-staging');
+const staging = path.join(createStaging(), 'resign-staging');
 let signed = 0;
 let alreadySigned = 0;
 

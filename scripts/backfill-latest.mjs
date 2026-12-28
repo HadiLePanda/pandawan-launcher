@@ -13,6 +13,7 @@
  * to the bucket.
  */
 import path from 'node:path';
+import { createStaging } from './lib/staging.mjs';
 import { writeFileSync } from 'node:fs';
 import { fail, repoRoot, r2Config } from './lib/r2.mjs';
 import { parseArgs } from './lib/args.mjs';
@@ -20,7 +21,10 @@ import { catalogGameId } from './lib/catalog-edit.mjs';
 import { CHANNELS } from './lib/metadata-fields.mjs';
 import { checkReleaseKey } from './lib/manifest-sign.mjs';
 import { signAndUploadDocument } from './lib/signed-upload.mjs';
-import { secretKeyPath } from './lib/updater-key.mjs';
+import { isDeepStrictEqual } from 'node:util';
+import { nextPins } from './lib/game-pins.mjs';
+import { fetchSignedDocument } from './lib/signed-document.mjs';
+import { publicKeyPath, secretKeyPath } from './lib/updater-key.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 
@@ -43,13 +47,12 @@ const manifestUrl = `${cdnOrigin}/${prefix}/manifest.json`;
 
 console.log(`Reading ${manifestUrl}`);
 
-const response = await fetch(manifestUrl);
-if (!response.ok) {
-  fail(`No manifest at ${manifestUrl} (HTTP ${response.status}). Nothing to backfill.`);
-}
-
-const manifest = JSON.parse(await response.text());
-const build = Number(manifest.build_number ?? 0);
+const publicKey = publicKeyPath(repoRoot);
+const source = await fetchSignedDocument(manifestUrl, publicKey);
+if (source.status !== 'signed')
+  fail(source.message ?? 'Backfill requires a signed channel manifest.');
+const manifest = JSON.parse(source.text);
+const build = manifest.build_number;
 
 // A flat manifest is a single-platform publish. Windows is the only platform ever
 // published that way, and claiming otherwise would advertise a macOS build that
@@ -59,9 +62,18 @@ const platforms =
     ? Object.keys(manifest.platforms)
     : ['windows'];
 
-const latest = {};
-for (const platform of platforms) {
-  latest[platform] = { version: manifest.version, build };
+const current = await fetchSignedDocument(`${cdnOrigin}/${prefix}/latest.json`, publicKey);
+if (current.status === 'error') fail(current.message);
+const latest = nextPins(current.status === 'signed' ? JSON.parse(current.text) : {}, platforms, {
+  version: manifest.version,
+  build,
+});
+// Only migrate an unsigned index if the signed source accounts for every pin.
+if (
+  current.status === 'invalid' ||
+  (current.status === 'unsigned' && !isDeepStrictEqual(JSON.parse(current.text), latest))
+) {
+  fail('Cannot verify every existing platform pin. Refusing to overwrite latest.json.');
 }
 
 console.log(`\n${JSON.stringify(latest, null, 2)}`);
@@ -80,7 +92,7 @@ if (!Boolean(args.confirm)) {
   process.exit(0);
 }
 
-const outPath = path.join(repoRoot, 'dist', 'latest.json');
+const outPath = path.join(createStaging(), 'latest.json');
 writeFileSync(outPath, `${JSON.stringify(latest, null, 2)}\n`);
 
 // Signed like every other write of a version index: the launcher refuses an index whose

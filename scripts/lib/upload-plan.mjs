@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 /**
  * Deciding what still needs uploading from a generated manifest.
  *
@@ -28,4 +30,17 @@ export function planUpload(localFiles, publishedFiles) {
     else upload.push(file.path);
   }
   return { upload, skipped };
+}
+
+// Regeneration changes timestamps. The installation payload must stay identical.
+export function sameBuild(existing, incoming) {
+  return [
+    'game_id',
+    'version',
+    'build_number',
+    'executable',
+    'base_url',
+    'files',
+    'platforms',
+  ].every((key) => isDeepStrictEqual(existing?.[key], incoming[key]));
 }

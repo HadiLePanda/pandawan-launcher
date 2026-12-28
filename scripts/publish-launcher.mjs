@@ -33,15 +33,15 @@
  *   R2_ACCOUNT_ID, R2_BUCKET, R2_CDN_ORIGIN, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
  */
 
+import { createStaging } from './lib/staging.mjs';
 import { spawnSync } from 'node:child_process';
 import {
   closeSync,
   existsSync,
-  mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
-  rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -52,6 +52,7 @@ import {
   isInstaller,
   isInstallerSignature,
 } from './lib/downloads-index.mjs';
+import { mergeLatest } from './lib/latest-merge.mjs';
 import { indexEntries, indexEntriesIn } from './lib/index-assets.mjs';
 import { checkReleaseKey } from './lib/manifest-sign.mjs';
 import { signAndUploadDocument } from './lib/signed-upload.mjs';
@@ -95,7 +96,7 @@ if (!indexOnly && (!tag || !/^v\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(tag))) 
   fail('--tag is required, like --tag v0.1.0');
 }
 
-const staging = indexOnly ? null : path.join(repoRoot, '.publish', tag);
+const staging = indexOnly ? null : createStaging(tag, argv.includes('--keep'));
 
 // The updater manifest plus every artifact and signature a latest.json can point
 // at. A release whose latest.json references a missing file is worse than no
@@ -115,6 +116,7 @@ function gh(args, { capture = false } = {}) {
   const res = spawnSync('gh', args, {
     cwd: repoRoot,
     encoding: 'utf-8',
+    maxBuffer: 64 * 1024 * 1024,
     stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
     shell: false,
   });
@@ -133,8 +135,8 @@ function gh(args, { capture = false } = {}) {
  */
 function fetchAssets() {
   const releases = JSON.parse(
-    gh(['api', `repos/${REPO}/releases`, '--paginate'], { capture: true })
-  );
+    gh(['api', `repos/${REPO}/releases`, '--paginate', '--slurp'], { capture: true })
+  ).flat();
   const release = releases.find((r) => r.tag_name === tag);
   if (!release) {
     fail(
@@ -144,12 +146,10 @@ function fetchAssets() {
   }
 
   console.log(`\nRelease: ${release.name} (id: ${release.id})`);
-  mkdirSync(staging, { recursive: true });
 
   for (const asset of release.assets) {
     if (!WANTED.some((wanted) => wanted(asset.name))) continue;
     const dest = path.join(staging, asset.name);
-    if (existsSync(dest)) continue;
 
     const fd = openSync(dest, 'w');
     const res = spawnSync(
@@ -163,7 +163,8 @@ function fetchAssets() {
       { cwd: repoRoot, stdio: ['ignore', fd, 'inherit'], shell: false }
     );
     closeSync(fd);
-    if (res.status !== 0) fail(`could not download ${asset.name}`);
+    if (res.status !== 0 || statSync(dest).size !== asset.size)
+      fail(`could not download ${asset.name}`);
     console.log(`  fetched ${asset.name}`);
   }
 
@@ -263,6 +264,22 @@ function r2Target() {
   return { bucket, endpoint };
 }
 
+async function mergedDownloads(base, incoming) {
+  // Fold into the live index rather than replacing it. A CI run builds only the
+  // platforms it was asked for - Windows and macOS by default - so writing the
+  // document whole would drop the Windows group a local publish put there.
+  // The live document is verified first: merging an unverified one would copy a
+  // planted entry into the document this run signs.
+  const liveRead = await fetchSignedDocument(`${base}/downloads.json`, PUBLIC_KEY_PATH);
+  const refusal = adoptionRefusal(liveRead, {
+    url: `${base}/downloads.json`,
+    migration: 'Republish a launcher build to recreate the index',
+  });
+  if (refusal) fail(refusal);
+  const live = liveRead.status === 'signed' ? JSON.parse(liveRead.text) : null;
+  return mergeDownloadsIndex(live, incoming);
+}
+
 /**
  * Rebuild and upload the website index, and nothing else.
  *
@@ -290,22 +307,7 @@ async function publishIndexOnly() {
     base,
   });
 
-  // Fold into the live index rather than replacing it. A CI run builds only the
-  // platforms it was asked for - Windows and macOS by default - so writing the
-  // document whole would drop the Windows group a local publish put there.
-  // The live document is verified first: merging an unverified one would copy a
-  // planted entry into the document this run signs.
-  const liveRead = await fetchSignedDocument(`${base}/downloads.json`, PUBLIC_KEY_PATH);
-  const refusal = adoptionRefusal(liveRead, {
-    url: `${base}/downloads.json`,
-    migration: 'Republish a launcher build to recreate the index',
-  });
-  if (refusal) fail(refusal);
-  const live =
-    liveRead.status === 'signed' || liveRead.status === 'unsigned'
-      ? JSON.parse(liveRead.text)
-      : null;
-  const downloads = mergeDownloadsIndex(live, incoming);
+  const downloads = await mergedDownloads(base, incoming);
 
   if (dryRun) {
     console.log(`\nIndex-only dry run from ${fromDir} (version ${manifest.version}).`);
@@ -344,22 +346,30 @@ console.log(`Tag:   ${tag}`);
 console.log(`R2:    s3://${bucket}/${LAUNCHER_PREFIX}/`);
 
 const release = fetchAssets();
-const manifest = rewriteManifestUrls(release);
-const base = JSON.parse(readFileSync(path.join(staging, 'latest.json'), 'utf-8'))
-  .platforms[Object.keys(manifest.platforms)[0]].url.split('/')
-  .slice(0, -1)
-  .join('/');
-const downloads = buildDownloadsIndex({
-  version: JSON.parse(readFileSync(path.join(staging, 'latest.json'), 'utf-8')).version,
-  // Only the files the publisher actually staged: a name listed on the release
-  // whose bytes never made it here would produce a link that 404s. Each one is
-  // hashed from the bytes this run will upload.
-  files: indexEntries(
-    staging,
-    release.assets.map((asset) => asset.name).filter((name) => existsSync(path.join(staging, name)))
-  ),
+const incoming = rewriteManifestUrls(release);
+if (incoming.version !== tag.slice(1)) fail(`Manifest version does not match ${tag}`);
+const base = publicBase();
+const response = await fetch(`${base}/latest.json`, { cache: 'no-store' });
+if (!response.ok && response.status !== 404)
+  fail(`Cannot read live latest.json (HTTP ${response.status})`);
+const manifest = mergeLatest(response.ok ? await response.json() : null, incoming);
+writeFileSync(path.join(staging, 'latest.json'), JSON.stringify(manifest, null, 2));
+const downloads = await mergedDownloads(
   base,
-});
+  buildDownloadsIndex({
+    version: manifest.version,
+    // Only the files the publisher actually staged: a name listed on the release
+    // whose bytes never made it here would produce a link that 404s. Each one is
+    // hashed from the bytes this run will upload.
+    files: indexEntries(
+      staging,
+      release.assets
+        .map((asset) => asset.name)
+        .filter((name) => existsSync(path.join(staging, name)))
+    ),
+    base,
+  })
+);
 
 if (dryRun) {
   console.log('\nDry run. Would upload:');
@@ -409,7 +419,3 @@ if (!signedIndex.ok) fail(signedIndex.detail);
 
 console.log(`\nPublished ${tag} to s3://${bucket}/${LAUNCHER_PREFIX}/`);
 console.log(`Manifest: ${process.env.R2_CDN_ORIGIN ?? ''}/${LATEST_KEY}`);
-
-// The staged copy is a throwaway working directory holding every installer.
-// Leaving it would put ~50 MB of binaries in the working tree.
-if (!argv.includes('--keep')) rmSync(staging, { recursive: true, force: true });
