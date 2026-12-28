@@ -7,7 +7,7 @@ use std::time::Instant;
 use tauri::{ipc::Channel, AppHandle, Emitter, Manager, State};
 use tauri_specta::{collect_commands, collect_events, Builder};
 use tokio::process::Command as TokioCommand;
-use tokio::sync::Mutex;
+use tokio::sync::{oneshot, watch, Mutex};
 pub mod download;
 pub mod manifest_signature;
 pub mod patch;
@@ -28,17 +28,57 @@ struct LauncherState {
     game_operation: Mutex<()>,
     patch_manager: Arc<PatchManager>,
     settings: Arc<Mutex<LauncherSettings>>,
-    // Oneshot senders, not child handles: the waiter task owns the process and
-    // must record playtime whether the game exits or the launcher closes it.
-    running_games: Arc<Mutex<HashMap<String, RunningProcess>>>,
+    running_games: Arc<Mutex<GameProcesses>>,
 }
 
-/// One launched game: how to stop it, and how to know its playtime is written.
+#[derive(Default)]
+struct GameProcesses {
+    games: HashMap<String, RunningProcess>,
+    quitting: bool,
+}
+
 struct RunningProcess {
-    /// Tells the waiter to kill the child.
-    kill: tokio::sync::oneshot::Sender<()>,
-    /// Resolves once the waiter has reaped the child and recorded playtime.
-    done: tokio::sync::oneshot::Receiver<()>,
+    kill: Option<oneshot::Sender<()>>,
+    done: watch::Receiver<()>,
+}
+
+impl RunningProcess {
+    // Stop and Quit can both wait for the same process.
+    fn stop(&mut self) -> watch::Receiver<()> {
+        if let Some(kill) = self.kill.take() {
+            let _ = kill.send(());
+        }
+        self.done.clone()
+    }
+}
+
+impl GameProcesses {
+    fn reserve(
+        &mut self,
+        id: &str,
+    ) -> Result<(oneshot::Receiver<()>, watch::Sender<()>), LauncherError> {
+        if self.quitting {
+            return Err(LauncherError::Other("Launcher is closing".into()));
+        }
+        if self.games.contains_key(id) {
+            return Err(LauncherError::AlreadyRunning);
+        }
+        let (kill, signal) = oneshot::channel();
+        let (finished, done) = watch::channel(());
+        self.games.insert(
+            id.to_owned(),
+            RunningProcess {
+                kill: Some(kill),
+                done,
+            },
+        );
+        Ok((signal, finished))
+    }
+
+    fn stop_all(&mut self) -> Vec<watch::Receiver<()>> {
+        self.quitting = true;
+        self.games.values_mut().map(RunningProcess::stop).collect()
+    }
 }
 
 impl LauncherState {
@@ -65,7 +105,7 @@ impl LauncherState {
                 settings.max_download_speed,
             )?),
             settings: Arc::new(Mutex::new(settings)),
-            running_games: Arc::new(Mutex::new(HashMap::new())),
+            running_games: Arc::default(),
         })
     }
 }
@@ -99,51 +139,26 @@ async fn close_game(app: AppHandle, game_id: String) -> Result<(), LauncherError
 /// The stop path shared by the `close_game` command and the tray's Stop item.
 pub(crate) async fn stop_game_by_id(app: &AppHandle, game_id: &str) -> Result<(), LauncherError> {
     let state = app.state::<LauncherState>();
-    let running = {
-        let mut running = state.running_games.lock().await;
-        running.remove(game_id)
-    };
-
-    match running {
-        Some(process) => {
-            // The waiter reaps the process; awaiting it here too would be a
-            // double wait. `done` is the acknowledgement that playtime is on
-            // disk, which a quit depends on.
-            let RunningProcess { kill, done } = process;
-            let _ = kill.send(());
-            let _ = done.await;
-            Ok(())
-        }
-        None => Err(LauncherError::NotRunning),
-    }
+    let mut done = state
+        .running_games
+        .lock()
+        .await
+        .games
+        .get_mut(game_id)
+        .ok_or(LauncherError::NotRunning)?
+        .stop();
+    let _ = done.changed().await;
+    Ok(())
 }
 
-/// Stop every running game and wait for each playtime write to land.
-///
-/// Called on the quit path, so the app never exits while a waiter still owns a
-/// live child: an orphaned game would keep running with nobody recording it.
 async fn stop_all_games(app: &AppHandle) {
     let state = app.state::<LauncherState>();
-    let running = {
-        let mut running = state.running_games.lock().await;
-        std::mem::take(&mut *running)
-    };
-
-    let mut pending = Vec::new();
-    for (_, process) in running {
-        let RunningProcess { kill, done } = process;
-        let _ = kill.send(());
-        pending.push(done);
-    }
-
-    // `done` resolves after the waiter has written playtime, so this is the
-    // point at which nothing is left to record.
-    for done in pending {
-        let _ = done.await;
+    let pending = state.running_games.lock().await.stop_all();
+    for mut done in pending {
+        let _ = done.changed().await;
     }
 }
 
-/// Verify a path is inside a given root before deleting, writing, or executing.
 pub fn assert_path_inside_root(
     path: &std::path::Path,
     root: &std::path::Path,
@@ -244,6 +259,7 @@ async fn install_game(
         .running_games
         .lock()
         .await
+        .games
         .contains_key(&manifest.game_id)
     {
         return Err(LauncherError::Other(
@@ -414,26 +430,7 @@ async fn launch_game(
 
     assert_path_inside_root(&exe_path, &installation.install_path)?;
 
-    let (kill_tx, kill_rx) = tokio::sync::oneshot::channel::<()>();
-    let (done_tx, done_rx) = tokio::sync::oneshot::channel::<()>();
-
-    // Check and reserve in one critical section. Releasing the lock between
-    // them lets a second launch pass the check and spawn a duplicate, and the
-    // loser's RunningProcess is overwritten rather than owned, so its playtime
-    // is never recorded and neither child can be stopped.
-    {
-        let mut running = state.running_games.lock().await;
-        if running.contains_key(&game_id) {
-            return Err(LauncherError::AlreadyRunning);
-        }
-        running.insert(
-            game_id.clone(),
-            RunningProcess {
-                kill: kill_tx,
-                done: done_rx,
-            },
-        );
-    }
+    let (kill_rx, done_tx) = state.running_games.lock().await.reserve(&game_id)?;
 
     let mut command = TokioCommand::new(&exe_path);
     command
@@ -471,19 +468,18 @@ async fn launch_game(
                     }
                     _ = child.wait() => {}
                 }
-                {
-                    let mut running = running_games.lock().await;
-                    running.remove(&game_id_clone);
-                }
-                app_handle
-                    .state::<tray::TrayState>()
-                    .remove_running(&game_id_clone);
-                tray::refresh(&app_handle);
                 let duration_seconds = launched_at.elapsed().as_secs();
                 // Playtime loss must not break the exit event
                 if let Err(e) = record_playtime(&app_data_dir, &game_id_clone, duration_seconds) {
                     eprintln!("Failed to record playtime for '{}': {}", game_id_clone, e);
                 }
+                app_handle
+                    .state::<tray::TrayState>()
+                    .remove_running(&game_id_clone);
+                tray::refresh(&app_handle);
+                // Hold the slot through the exit event so it cannot outlive a relaunch.
+                let mut running = running_games.lock().await;
+                running.games.remove(&game_id_clone);
                 let _ = app_handle.emit(
                     "game-exited",
                     GameExited {
@@ -505,7 +501,7 @@ async fn launch_game(
             // The reservation was taken before spawn so the check could not
             // race. Nothing is running, so give it back rather than leave the
             // game permanently "already running".
-            state.running_games.lock().await.remove(&game_id);
+            state.running_games.lock().await.games.remove(&game_id);
             Err(LauncherError::Io(format!("Failed to launch game: {e}")))
         }
     }
@@ -557,7 +553,7 @@ async fn uninstall_game(
     // Check if running (uses validated game_id)
     {
         let running = state.running_games.lock().await;
-        if running.contains_key(&game_id) {
+        if running.games.contains_key(&game_id) {
             return Err(LauncherError::Other(
                 "Cannot uninstall while game is running".to_string(),
             ));
@@ -1007,6 +1003,36 @@ mod tests {
     // =========================================================================
     // needs_update / channel-switch Tests
     // =========================================================================
+
+    #[tokio::test]
+    async fn stopping_keeps_the_game_reserved_until_the_waiter_finishes() {
+        let mut processes = GameProcesses::default();
+        let (kill, finished) = processes.reserve("demo").unwrap();
+        let mut stop = processes.games.get_mut("demo").unwrap().stop();
+        kill.await.unwrap();
+        assert!(matches!(
+            processes.reserve("demo"),
+            Err(LauncherError::AlreadyRunning)
+        ));
+        assert!(!stop.has_changed().unwrap());
+        processes.games.remove("demo");
+        finished.send(()).unwrap();
+        stop.changed().await.unwrap();
+        assert!(processes.reserve("demo").is_ok());
+    }
+
+    #[tokio::test]
+    async fn quit_waits_for_an_existing_stop_and_blocks_new_launches() {
+        let mut processes = GameProcesses::default();
+        let (_kill, finished) = processes.reserve("demo").unwrap();
+        let mut stop = processes.games.get_mut("demo").unwrap().stop();
+        let mut quit = processes.stop_all().pop().unwrap();
+        assert!(processes.reserve("other").is_err());
+        assert!(!quit.has_changed().unwrap());
+        finished.send(()).unwrap();
+        stop.changed().await.unwrap();
+        quit.changed().await.unwrap();
+    }
 
     fn inst(build: u64, channel: &str) -> GameInstallation {
         GameInstallation {
