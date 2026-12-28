@@ -493,7 +493,7 @@ src-tauri/Cargo.lock`): Rust dependencies are compiled into the binary players r
   - CI secrets: `TAURI_SIGNING_PRIVATE_KEY` (verbatim contents of `updater.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (only if the key has a password; otherwise the CLI prompts and the build hangs).
   - The release workflow is triggered by semver tags like `v0.1.0`.
   - The launcher's own version lives in five files. `package.json` is the source of truth and `npm run version:set -- <x.y.z>` writes the rest; `npm run version:check` runs in CI so they cannot drift. A mismatch ships an app whose About panel and updater document disagree with the binary, which is how an updater re-offers an update forever. `package-lock.json` is the fifth because npm keeps a version there and `npm ci` never rewrites it.
-  - `npm run release -- minor` bumps, commits, tags and pushes; the tag is what starts the signed CI build (all three platforms). A dry run is the default and the tree must be clean — **untracked files do not count**, because `git commit` cannot include one, and counting them refused every real release while a dry run passed.
+  - `npm run release -- minor` previews a release. Add `--confirm` to commit the bump, push the branch and publish the tag. The tag starts signed Windows and macOS builds. Run from `main` with no tracked changes. Untracked files do not block a release.
   - One human download per platform, and the **updater** decides which one. Windows ships **NSIS
     only**: the Tauri updater installs through the NSIS setup, so the `.msi` is a second WiX pass over
     the same app that nothing here uses. macOS keeps `app` plus `dmg`: the updater's macOS artifact is
