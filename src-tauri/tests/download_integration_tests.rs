@@ -7,7 +7,6 @@
 //! - Error handling
 
 use std::fs;
-use std::io::Write;
 use std::time::Duration;
 
 use pandawan_launcher_lib::download::progress;
@@ -228,40 +227,6 @@ fn test_resume_completed_file() {
 }
 
 #[test]
-fn test_resume_with_partial_content() {
-    let temp_dir = temp_dir();
-    let file_path = temp_dir.path().join("partial_download.bin");
-
-    // Simulate a partial download (500 bytes of 1000 total)
-    let total_content = vec![0xABu8; 1000];
-    let partial_content = &total_content[0..500];
-
-    fs::write(&file_path, partial_content).unwrap();
-
-    let existing_size = fs::metadata(&file_path).unwrap().len();
-    assert_eq!(existing_size, 500);
-
-    // Resume would start from byte 500
-    let resume_from = existing_size;
-    assert_eq!(resume_from, 500);
-
-    // Simulate completing the download
-    let mut file = fs::OpenOptions::new()
-        .append(true)
-        .open(&file_path)
-        .unwrap();
-    file.write_all(&total_content[500..]).unwrap();
-    drop(file);
-
-    let final_size = fs::metadata(&file_path).unwrap().len();
-    assert_eq!(final_size, 1000);
-}
-
-// ============================================================================
-// Download Error Tests
-// ============================================================================
-
-#[test]
 fn test_download_error_types() {
     // Test error display
     let error = DownloadError::Cancelled;
@@ -409,41 +374,6 @@ fn test_hash_verification_flow() {
 }
 
 #[test]
-fn test_hash_verification_after_resume() {
-    use pandawan_launcher_lib::patch::compute_file_hash_sync;
-
-    let temp_dir = temp_dir();
-    let file_path = temp_dir.path().join("resumed_file.bin");
-
-    // Simulate original complete file
-    let complete_content: Vec<u8> = (0..1000).map(|i| (i % 256) as u8).collect();
-    let expected_hash = {
-        fs::write(&file_path, &complete_content).unwrap();
-        compute_file_hash_sync(&file_path).unwrap()
-    };
-
-    // Clear and write partial
-    let partial_content = &complete_content[0..500];
-    fs::write(&file_path, partial_content).unwrap();
-
-    // Simulate resume - append remaining content
-    let mut file = fs::OpenOptions::new()
-        .append(true)
-        .open(&file_path)
-        .unwrap();
-    file.write_all(&complete_content[500..]).unwrap();
-    drop(file);
-
-    // Verify hash matches expected
-    let final_hash = compute_file_hash_sync(&file_path).unwrap();
-    assert_eq!(final_hash, expected_hash);
-}
-
-// ============================================================================
-// Edge Cases and Error Scenarios
-// ============================================================================
-
-#[test]
 fn test_progress_with_maximum_values() {
     // Test with u64::MAX values
     let downloaded = u64::MAX / 2;
@@ -488,105 +418,6 @@ fn test_download_manager_multiple_cancels() {
 // ============================================================================
 // Integration Scenario Tests
 // ============================================================================
-
-#[test]
-fn test_complete_download_workflow_simulation() {
-    // Simulate a complete download workflow
-    let total_size = 10_000_000u64; // 10 MB
-    let chunk_size = 100_000u64; // 100 KB chunks
-    let speed_limit = 5_000_000u64; // 5 MB/s
-
-    // Calculate expected time
-    let expected_duration_secs = total_size as f64 / speed_limit as f64;
-    assert_eq!(expected_duration_secs, 2.0); // 2 seconds
-
-    // Calculate number of chunks
-    let num_chunks = (total_size + chunk_size - 1) / chunk_size; // Ceiling division
-    assert_eq!(num_chunks, 100);
-
-    // Calculate time per chunk
-    let time_per_chunk = chunk_size as f64 / speed_limit as f64;
-    assert_eq!(time_per_chunk, 0.02); // 20ms per chunk
-
-    // Simulate progress updates
-    let progress_interval = Duration::from_millis(500);
-    let updates_per_second = 1000.0 / progress_interval.as_millis() as f64;
-    assert_eq!(updates_per_second, 2.0); // 2 updates per second
-
-    // Total expected progress updates
-    let total_expected_updates = (expected_duration_secs * updates_per_second).ceil() as u64;
-    assert_eq!(total_expected_updates, 4);
-}
-
-#[test]
-fn test_resume_scenario_with_hash_verification() {
-    use pandawan_launcher_lib::patch::compute_file_hash_sync;
-
-    let temp_dir = temp_dir();
-    let file_path = temp_dir.path().join("large_file.bin");
-
-    // Create a "complete" file
-    let total_content = vec![0x42u8; 1_000_000]; // 1MB of data
-    let expected_hash = {
-        fs::write(&file_path, &total_content).unwrap();
-        compute_file_hash_sync(&file_path).unwrap()
-    };
-
-    // Simulate partial download (interrupted at 60%)
-    let partial_size = 600_000usize;
-    fs::write(&file_path, &total_content[0..partial_size]).unwrap();
-
-    let partial_hash = compute_file_hash_sync(&file_path).unwrap();
-    assert_ne!(
-        partial_hash, expected_hash,
-        "Partial file should have different hash"
-    );
-
-    // Simulate resume - append remaining 40%
-    let mut file = fs::OpenOptions::new()
-        .append(true)
-        .open(&file_path)
-        .unwrap();
-    file.write_all(&total_content[partial_size..]).unwrap();
-    drop(file);
-
-    // Verify complete file hash matches
-    let final_hash = compute_file_hash_sync(&file_path).unwrap();
-    assert_eq!(final_hash, expected_hash);
-
-    // Verify file size
-    let final_size = fs::metadata(&file_path).unwrap().len();
-    assert_eq!(final_size, 1_000_000);
-}
-
-#[test]
-fn test_concurrent_download_planning() {
-    // Plan a concurrent download of multiple files
-    let files = [
-        ("file1.bin", 1_000_000u64),
-        ("file2.bin", 2_000_000u64),
-        ("file3.bin", 500_000u64),
-        ("file4.bin", 1_500_000u64),
-        ("file5.bin", 3_000_000u64),
-    ];
-
-    let max_concurrent = 2;
-    let total_size: u64 = files.iter().map(|(_, size)| size).sum();
-
-    assert_eq!(total_size, 8_000_000); // 8MB total
-
-    // Calculate batches
-    let num_files = files.len();
-    let full_batches = num_files / max_concurrent;
-    let remainder = num_files % max_concurrent;
-    let total_batches = full_batches + if remainder > 0 { 1 } else { 0 };
-
-    assert_eq!(total_batches, 3);
-
-    // First two files go in batch 1
-    // Next two files go in batch 2
-    // Last file goes in batch 3
-}
 
 #[test]
 fn test_error_recovery_strategy() {
@@ -851,6 +682,7 @@ async fn test_download_resume_with_206_partial_appends_existing_partial() {
     let mut server = mockito::Server::new_async().await;
     let full_content = b"full content from server";
     let partial = &full_content[..7]; // "full co"
+    let expected = hex::encode(<sha2::Sha256 as sha2::Digest>::digest(full_content));
     let remainder = &full_content[7..]; // "ntent from server"
 
     let mock = server
@@ -871,7 +703,7 @@ async fn test_download_resume_with_206_partial_appends_existing_partial() {
     dm.download_file(
         &format!("{}/file", server.url()),
         &dest_path,
-        None,
+        Some(&expected),
         &channel,
     )
     .await
@@ -880,4 +712,24 @@ async fn test_download_resume_with_206_partial_appends_existing_partial() {
     let result = fs::read_to_string(&dest_path).unwrap();
     assert_eq!(result, "full content from server");
     mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn cancelled_batch_does_not_report_success() {
+    use pandawan_launcher_lib::download::FileDownloadTask;
+    use tauri::ipc::Channel;
+    let dir = temp_dir();
+    let manager = DownloadManager::new(1, None).unwrap();
+    manager.cancel();
+    let task = FileDownloadTask {
+        url: "http://127.0.0.1:1/cancelled".into(),
+        dest_path: dir.path().join("file"),
+        expected_hash: None,
+        size: 1,
+    };
+    let result = manager
+        .download_files(vec![task], Channel::new(|_| Ok(())))
+        .await;
+    assert!(matches!(result, Err(DownloadError::Cancelled)));
+    assert!(!dir.path().join("file").exists());
 }

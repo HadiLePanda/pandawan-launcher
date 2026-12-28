@@ -12,8 +12,7 @@ use std::path::PathBuf;
 
 use pandawan_launcher_lib::download::progress;
 use pandawan_launcher_lib::patch::{
-    compute_file_hash_sync, list_installations, load_installation, save_installation,
-    VerificationResult,
+    compute_file_hash_sync, list_installations, load_installation, save_installation, PatchManager,
 };
 use pandawan_launcher_lib::types::*;
 use reqwest::StatusCode;
@@ -237,8 +236,8 @@ fn test_update_workflow_with_version_change() {
     assert_eq!(updated.total_playtime_seconds, 5400); // 1.5 hours
 }
 
-#[test]
-fn test_verification_workflow() {
+#[tokio::test]
+async fn test_verification_workflow() {
     let temp_dir = temp_dir();
     let install_dir = temp_dir.path().join("install");
     fs::create_dir_all(&install_dir).unwrap();
@@ -301,43 +300,12 @@ fn test_verification_workflow() {
         size_bytes: None,
     };
 
-    // Step 3: Verify installation
-    let mut valid_files = 0;
-    let mut invalid_files = Vec::new();
-    let mut missing_files = Vec::new();
+    let result = PatchManager::new(2, None)
+        .unwrap()
+        .verify_installation(&manifest, &install_dir, None)
+        .await
+        .unwrap();
 
-    for file_entry in &manifest.files {
-        let file_path = install_dir.join(&file_entry.path);
-
-        if !file_path.exists() {
-            missing_files.push(file_entry.path.clone());
-            continue;
-        }
-
-        match compute_file_hash_sync(&file_path) {
-            Ok(hash) => {
-                if hash == file_entry.hash {
-                    valid_files += 1;
-                } else {
-                    invalid_files.push(file_entry.path.clone());
-                }
-            }
-            Err(_) => {
-                invalid_files.push(file_entry.path.clone());
-            }
-        }
-    }
-
-    let is_valid = invalid_files.is_empty() && missing_files.is_empty();
-
-    let result = VerificationResult {
-        valid_files,
-        invalid_files: invalid_files.clone(),
-        missing_files: missing_files.clone(),
-        is_valid,
-    };
-
-    // Step 4: Verify results
     assert!(!result.is_valid);
     assert_eq!(result.valid_files, 2); // game.exe and config.json
     assert_eq!(result.invalid_files.len(), 0);
@@ -584,8 +552,8 @@ fn test_error_classification_workflow() {
     }
 }
 
-#[test]
-fn test_recovery_from_partial_failure() {
+#[tokio::test]
+async fn test_recovery_from_partial_failure() {
     let temp_dir = temp_dir();
     let _app_data_dir = temp_dir.path();
     let install_dir = temp_dir.path().join("install");
@@ -649,30 +617,11 @@ fn test_recovery_from_partial_failure() {
         size_bytes: None,
     };
 
-    // Determine which files need re-download
-    let mut files_to_update = Vec::new();
-
-    for file_entry in &manifest.files {
-        let file_path = install_dir.join(&file_entry.path);
-
-        if !file_path.exists() {
-            files_to_update.push(file_entry.clone());
-            continue;
-        }
-
-        match compute_file_hash_sync(&file_path) {
-            Ok(hash) => {
-                if hash != file_entry.hash {
-                    files_to_update.push(file_entry.clone());
-                }
-            }
-            Err(_) => {
-                files_to_update.push(file_entry.clone());
-            }
-        }
-    }
-
-    // Should need to update file2 (wrong hash) and file3 (missing)
+    let files_to_update = PatchManager::new(2, None)
+        .unwrap()
+        .check_for_updates(&manifest, &install_dir)
+        .await
+        .unwrap();
     assert_eq!(files_to_update.len(), 2);
     assert!(files_to_update.iter().any(|f| f.path == "file2.bin"));
     assert!(files_to_update.iter().any(|f| f.path == "file3.dat"));
