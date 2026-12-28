@@ -262,13 +262,17 @@ async function liveManifest(base) {
   return response.ok ? response.json() : null;
 }
 
-async function mergedDownloads(base, incoming) {
+async function mergedDownloads(base, incoming, target) {
   // Fold into the live index rather than replacing it. A CI run builds only the
   // platforms it was asked for - Windows and macOS by default - so writing the
   // document whole would drop the Windows group a local publish put there.
   // The live document is verified first: merging an unverified one would copy a
   // planted entry into the document this run signs.
-  const liveRead = await fetchSignedDocument(`${base}/downloads.json`, PUBLIC_KEY_PATH);
+  const liveRead = await fetchSignedDocument(
+    `${base}/downloads.json`,
+    PUBLIC_KEY_PATH,
+    target ? { ...target, key: DOWNLOADS_KEY } : null
+  );
   const refusal = adoptionRefusal(liveRead, {
     url: `${base}/downloads.json`,
     migration: 'Republish a launcher build to recreate the index',
@@ -299,7 +303,7 @@ async function publishIndexOnly() {
   const target = dryRun ? null : r2Target();
   if (target) lockPublisher(target);
   checkLauncherVersion(await liveManifest(base), manifest.version, versionOptions);
-  const downloads = await mergedDownloads(base, incoming);
+  const downloads = await mergedDownloads(base, incoming, target);
 
   if (dryRun) {
     console.log(`\nIndex-only dry run from ${fromDir} (version ${manifest.version}).`);
@@ -366,7 +370,8 @@ const downloads = await mergedDownloads(
         .filter((name) => existsSync(path.join(staging, name)))
     ),
     base,
-  })
+  }),
+  dryRun ? null : { bucket, endpoint }
 );
 
 if (dryRun) {

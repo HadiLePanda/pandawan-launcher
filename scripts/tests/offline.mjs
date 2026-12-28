@@ -78,15 +78,23 @@ childProcess.spawnSync = (cmd, args, options) => {
     writeFileSync(file, next);
     return state(next);
   }
+  if (args[1] === 'get-object') {
+    const file = object('s3://test/' + args[args.indexOf('--key') + 1]);
+    if (!existsSync(file)) return { status: 1, stderr: '(NoSuchKey)' };
+    copyFileSync(file, args.at(-1));
+    return { status: 0 };
+  }
   if (args[1] === 'list-multipart-uploads') return { status: 0, stdout: '{}' };
   if (args[1] !== 'cp') throw Error(args[1]);
   const [, , source, target] = args;
+  if (target === process.env.TEST_FAIL_BEFORE) return { status: 1 };
   const remote = source.startsWith('s3://');
   appendFileSync('calls', (remote ? 'copy ' : 'put ') + target + '\n');
   const file = remote ? object(source) : source;
   if (!existsSync(file)) return { status: 1 };
   mkdirSync(path.dirname(object(target)), { recursive: true });
   copyFileSync(file, object(target));
+  if (target === process.env.TEST_FAIL_AFTER) return { status: 1 };
   return { status: 0 };
 };
 syncBuiltinESMExports();

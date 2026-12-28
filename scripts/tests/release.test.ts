@@ -55,7 +55,7 @@ beforeAll(() => {
 }, 30000);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-function publish(script: string, args: string[]) {
+function publish(script: string, args: string[], faults: Record<string, string> = {}) {
   return execFileSync(
     process.execPath,
     [
@@ -64,7 +64,7 @@ function publish(script: string, args: string[]) {
       'scripts/publish-' + script + '.mjs',
       ...args,
     ],
-    { cwd: root, env, encoding: 'utf8', stdio: 'pipe' }
+    { cwd: root, env: { ...env, ...faults }, encoding: 'utf8', stdio: 'pipe' }
   );
 }
 function signed(name: string) {
@@ -195,6 +195,49 @@ it('publishes two independent builds, retries a failed copy and rejects tampered
   writeFileSync(local('bucket/' + base + 'latest.json'), '{}');
   expect(() => game(4)).toThrow(/does not match/);
   expect(read('calls')).toBe(calls);
+}, 60000);
+
+it('recovers an interrupted signed index only when the stored bytes verify', () => {
+  const bundles = local('recovery');
+  mkdirSync(bundles);
+  const key = 'launcher/downloads.json';
+  const uri = 's3://test/' + key;
+  const index = local('bucket/' + key);
+  const sig = index + '.sig';
+  const args = ['--index-only', '--from', bundles, '--confirm'];
+  const version = (v: string) =>
+    writeFileSync(path.join(bundles, 'latest.json'), JSON.stringify({ version: v }));
+  version('0.1.0');
+  writeFileSync(path.join(bundles, 'Demo-setup.exe'), 'fixture');
+  publish('launcher', args);
+  const original = readFileSync(index);
+  const originalSig = readFileSync(sig);
+  version('0.2.0');
+  for (const target of ['_recovery/' + key, key + '.sig', key]) {
+    expect(() => publish('launcher', args, { TEST_FAIL_BEFORE: 's3://test/' + target })).toThrow();
+    expect(signed(key).version).toBe('0.1.0');
+  }
+  // An acknowledgement can be lost after the final PUT succeeded.
+  expect(() => publish('launcher', args, { TEST_FAIL_AFTER: uri })).toThrow();
+  expect(signed(key).version).toBe('0.2.0');
+  const newSig = readFileSync(sig);
+  writeFileSync(index, original);
+  expect(() => publish('launcher', [...args, '--dry-run'])).toThrow(/does not match/);
+  expect(readFileSync(sig)).toEqual(newSig);
+  writeFileSync(index, '{}');
+  expect(() => publish('launcher', args)).toThrow(/does not match/);
+  expect(readFileSync(sig)).toEqual(newSig);
+  writeFileSync(index, original);
+  const backup = local('bucket/_recovery/' + key);
+  const saved = readFileSync(backup);
+  writeFileSync(backup, JSON.stringify({ next: newSig.toString(), previous: 'invalid' }));
+  expect(() => publish('launcher', args)).toThrow(/does not match/);
+  expect(readFileSync(sig)).toEqual(newSig);
+  writeFileSync(backup, saved);
+  expect(() => publish('launcher', args, { TEST_FAIL_BEFORE: uri })).toThrow();
+  expect(readFileSync(sig)).toEqual(originalSig);
+  publish('launcher', args);
+  expect(signed(key).version).toBe('0.2.0');
 }, 60000);
 
 it('repairs a launcher release from page two and preserves the other platform', () => {

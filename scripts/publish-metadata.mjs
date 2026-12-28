@@ -159,7 +159,11 @@ export async function publishMetadata(argv) {
   // Verified before the edit: this run re-signs whatever it reads, so an
   // unverified document would have planted content signed into the bucket.
   const publicKey = publicKeyPath(repoRoot);
-  const manifestRead = await fetchSignedDocument(manifestUrl, publicKey);
+  const manifestRead = await fetchSignedDocument(
+    manifestUrl,
+    publicKey,
+    dryRun ? null : { bucket, endpoint, key: `${prefix}/manifest.json` }
+  );
   if (manifestRead.status === 'missing') {
     fail(
       `No manifest at ${manifestUrl}.\n  A build must be published before its metadata can be edited.`
@@ -171,7 +175,11 @@ export async function publishMetadata(argv) {
   });
   if (manifestRefusal) fail(manifestRefusal);
 
-  const catalogRead = await fetchSignedDocument(catalogUrl, publicKey);
+  const catalogRead = await fetchSignedDocument(
+    catalogUrl,
+    publicKey,
+    dryRun ? null : { bucket, endpoint, key: CATALOG_KEY }
+  );
   if (catalogRead.status === 'missing') {
     fail(`Could not read ${catalogUrl}. Refusing to write a new catalog from scratch.`);
   }

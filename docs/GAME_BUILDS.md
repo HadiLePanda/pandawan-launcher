@@ -186,3 +186,15 @@ the command returns. An upload can outlive its parent.
 Remote locks, missing records and uncertain process checks still block writes.
 Check all dashboard, CLI, CI and AWS processes before deleting a stranded lock
 in R2. Never clear a lock based on its age. Older scripts bypass this protection.
+
+## Interrupted signed uploads
+
+Before replacing a signed, mutable document, the publisher stores the previous
+and incoming signatures under `_recovery/<object-key>`. It keeps one record per
+key. If the JSON upload fails, it checks the bucket directly. It restores the
+previous signature only if the incoming signature is present and the previous
+signature verifies the current JSON.
+
+After a crash, retry the same publish once the lock is clear. Use `--force`
+only for an identical game build already uploaded. Dry runs never repair data.
+If verification still fails, stop and check the published files and key.

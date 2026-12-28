@@ -180,7 +180,11 @@ const targets = platformSpecs.length
 const attributed = targets.map(({ platform }) => platform ?? 'windows');
 
 const pinsUrl = `${cdnOrigin}/${prefix}/latest.json`;
-const pins = await fetchSignedDocument(pinsUrl, publicKeyPath(repoRoot));
+const pins = await fetchSignedDocument(
+  pinsUrl,
+  publicKeyPath(repoRoot),
+  dryRun ? null : { bucket, endpoint, key: `${prefix}/latest.json` }
+);
 const refusal = adoptionRefusal(pins, {
   url: pinsUrl,
   migration: 'Verify the live platform pins before re-signing latest.json',

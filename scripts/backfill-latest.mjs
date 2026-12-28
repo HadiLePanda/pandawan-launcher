@@ -41,9 +41,8 @@ if (!CHANNELS.includes(channel)) {
 }
 const gameId = gameIdCheck.id;
 
-const { bucket, cdnOrigin, endpoint } = r2Config({
-  publish: Boolean(args.confirm && !args['dry-run']),
-});
+const dryRun = !args.confirm || Boolean(args['dry-run']);
+const { bucket, cdnOrigin, endpoint } = r2Config({ publish: !dryRun });
 const prefix = `games/${gameId}/${channel}`;
 const manifestUrl = `${cdnOrigin}/${prefix}/manifest.json`;
 
@@ -64,7 +63,11 @@ const platforms =
     ? Object.keys(manifest.platforms)
     : ['windows'];
 
-const current = await fetchSignedDocument(`${cdnOrigin}/${prefix}/latest.json`, publicKey);
+const current = await fetchSignedDocument(
+  `${cdnOrigin}/${prefix}/latest.json`,
+  publicKey,
+  dryRun ? null : { bucket, endpoint, key: `${prefix}/latest.json` }
+);
 if (current.status === 'error') fail(current.message);
 const latest = nextPins(current.status === 'signed' ? JSON.parse(current.text) : {}, platforms, {
   version: manifest.version,

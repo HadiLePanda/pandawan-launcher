@@ -12,6 +12,7 @@
 
 import { readFileSync } from 'node:fs';
 
+import { recoverSignature } from './signed-upload.mjs';
 import { verifySignedBytes } from './minisign-verify.mjs';
 
 /**
@@ -21,7 +22,7 @@ import { verifySignedBytes } from './minisign-verify.mjs';
  *   | { status: 'invalid' | 'error'; message: string }
  * >}
  */
-export async function fetchSignedDocument(url, publicKeyPath) {
+export async function fetchSignedDocument(url, publicKeyPath, repair = null) {
   let res;
   try {
     res = await fetch(url, { cache: 'no-store' });
@@ -46,6 +47,7 @@ export async function fetchSignedDocument(url, publicKeyPath) {
   const signature = await sigRes.text();
   const publicKey = readFileSync(publicKeyPath, 'utf-8');
   if (!verifySignedBytes(Buffer.from(text, 'utf-8'), signature, publicKey)) {
+    if (repair && recoverSignature(repair)) return fetchSignedDocument(url, publicKeyPath);
     return { status: 'invalid', message: `${url} does not match the release key` };
   }
   return { status: 'signed', text };

@@ -65,7 +65,11 @@ async function resignCatalog({ dryRun }) {
   const key = checkReleaseKey(secretKeyPath(repoRoot));
   if (!key.ok) fail(key.detail);
 
-  const live = await fetchSignedDocument(catalogUrl, publicKeyPath(repoRoot));
+  const live = await fetchSignedDocument(
+    catalogUrl,
+    publicKeyPath(repoRoot),
+    dryRun ? null : { bucket, endpoint, key: CATALOG_KEY }
+  );
   if (live.status === 'missing') fail(`${catalogUrl} does not exist; nothing to re-sign.`);
   if (live.status === 'error') fail(live.message);
   // A document that does not match the current key is not re-signed: that would
@@ -141,7 +145,11 @@ export async function publishCatalog(argv = []) {
   // The live catalog is verified before it is merged. The merge keeps the
   // published entry for every game it lists, so an unverified document would let
   // a planted channel be copied into the signed catalog this run uploads.
-  const remoteRead = await fetchSignedDocument(catalogUrl, publicKeyPath(repoRoot));
+  const remoteRead = await fetchSignedDocument(
+    catalogUrl,
+    publicKeyPath(repoRoot),
+    dryRun ? null : { bucket, endpoint, key: CATALOG_KEY }
+  );
   const refusal = adoptionRefusal(remoteRead, {
     url: catalogUrl,
     migration:

@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { CATALOG_KEY, cdnUrl } from '../../lib/r2-keys.mjs';
 import { FIELD_SPEC } from '../../lib/metadata-fields.mjs';
-import { signAndUploadDocument } from '../../lib/signed-upload.mjs';
+import { recoverSignature, signAndUploadDocument } from '../../lib/signed-upload.mjs';
 import { verifySignedBytes } from '../../lib/minisign-verify.mjs';
 import { publicKeyPath, secretKeyPath } from '../../lib/updater-key.mjs';
 import {
@@ -37,7 +37,7 @@ export function catalogRoutes({
    *
    * @returns {{catalog: object|null, status: 'ok'|'absent'|'unreadable'|'invalid', detail: string|null}}
    */
-  async function readLiveCatalog() {
+  async function readLiveCatalog(repair = false) {
     let response;
     try {
       response = await fetch(CATALOG_URL, {
@@ -86,6 +86,12 @@ export function catalogRoutes({
         readFileSync(publicKeyPath(repoRoot), 'utf-8')
       )
     ) {
+      try {
+        if (repair && recoverSignature({ bucket, endpoint, key: CATALOG_KEY }))
+          return readLiveCatalog();
+      } catch (error) {
+        return { catalog: null, status: 'unreadable', detail: String(error) };
+      }
       return { catalog: null, status: 'invalid', detail: 'the signature does not match' };
     }
 
@@ -239,7 +245,7 @@ export function catalogRoutes({
       }
 
       return withPublishLock({ bucket, endpoint }, res, async () => {
-        const live = await readLiveCatalog();
+        const live = await readLiveCatalog(true);
         if (live.status !== 'ok') {
           // Refused rather than creating a document from scratch: writing a new
           // catalog because the CDN was unreachable would drop every game the local
@@ -310,7 +316,7 @@ export function catalogRoutes({
       }
 
       return withPublishLock({ bucket, endpoint }, res, async () => {
-        const live = await readLiveCatalog();
+        const live = await readLiveCatalog(true);
         if (live.status !== 'ok') {
           res
             .writeHead(409)
