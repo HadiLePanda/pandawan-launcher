@@ -61,3 +61,9 @@ export function adoptionRefusal(read, { url, migration = 'Publish a new signed d
   }
   return null;
 }
+
+export async function readSignedJson(url, publicKey) {
+  const result = await fetchSignedDocument(url, publicKey);
+  if (result.status !== 'signed') throw Error(result.message ?? `${url} is ${result.status}`);
+  return JSON.parse(result.text);
+}

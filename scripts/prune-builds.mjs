@@ -16,19 +16,13 @@
 
 import { spawnSync } from 'node:child_process';
 
-import {
-  deletePrefix,
-  fail,
-  isMangledKey,
-  listKeysWithMeta,
-  r2Config,
-  run,
-  S3,
-} from './lib/r2.mjs';
+import { deletePrefix, fail, repoRoot, listKeysWithMeta, r2Config, run, S3 } from './lib/r2.mjs';
 import { parseArgs } from './lib/args.mjs';
 import { catalogGameId } from './lib/catalog-edit.mjs';
 import { CHANNELS } from './lib/metadata-fields.mjs';
-import { planPrune, readActiveVersion, readPinnedVersions } from './lib/prune-plan.mjs';
+import { readSignedJson } from './lib/signed-document.mjs';
+import { publicKeyPath } from './lib/updater-key.mjs';
+import { planPrune, pruneProtection } from './lib/prune-plan.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 const gameId = args['game-id'];
@@ -59,50 +53,27 @@ if (olderThanDays !== null && (!Number.isInteger(olderThanDays) || olderThanDays
   fail(`--older-than must be a positive number of days (got ${args['older-than']}).`);
 }
 
-const { bucket, endpoint } = r2Config({ publish: !dryRun });
+const { bucket, endpoint, cdnOrigin } = r2Config({ publish: !dryRun });
 const prefix = `games/${gameId}/${channel}`;
 
 console.log(`Game:    ${gameId}`);
 console.log(`Channel: ${channel}`);
 console.log(`Keep:    ${keep} newest build(s)\n`);
 
-const keys = listKeysWithMeta(S3.s3Uri(bucket, prefix), { endpoint });
-
-// Read the pins after the listing but before planning: planPrune needs them, and
-// a const referenced before its declaration throws a temporal-dead-zone error.
-const activeVersions = (() => {
-  const origin = process.env.R2_CDN_ORIGIN || process.env.VITE_CDN_ORIGIN;
-  // A network failure must not read the same as "the document is absent": an
-  // empty pin list unprotects a pinned older build, which prune then deletes.
-  const read = (file) => {
-    const url = `${origin}/games/${gameId}/${channel}/${file}`;
-    const res = spawnSync('curl', ['-s', '-o', '-', '-w', '\n%{http_code}', url], {
-      encoding: 'utf8',
-      shell: false,
-    });
-    if (res.status !== 0) {
-      fail(
-        `could not read ${file} from the CDN (curl exit ${res.status}). Refusing to prune: ` +
-          'without the pins, a build a platform is live on could be deleted.'
-      );
-    }
-    const out = res.stdout ?? '';
-    const split = out.lastIndexOf('\n');
-    const status = Number(out.slice(split + 1));
-    if (status === 404) return null;
-    if (status !== 200) {
-      fail(
-        `reading ${file} returned HTTP ${status}. Refusing to prune: ` +
-          'without the pins, a build a platform is live on could be deleted.'
-      );
-    }
-    return out.slice(0, split);
-  };
-
-  const pinned = Object.values(readPinnedVersions(read('latest.json')) ?? {});
-  const manifestVersion = readActiveVersion(read('manifest.json'));
-  return [...new Set([...pinned, manifestVersion].filter(Boolean))];
-})();
+const read = (name) =>
+  readSignedJson(`${cdnOrigin}/${prefix}/${name}.json`, publicKeyPath(repoRoot));
+const [manifest, pins] = await Promise.all([read('manifest'), read('latest')]);
+const { activeVersions, versioned } = pruneProtection(prefix, manifest, pins);
+if (!versioned) {
+  console.log('Legacy channel still uses flat files. Nothing to prune until migration.');
+  process.exit(0);
+}
+const keys = listKeysWithMeta(S3.s3Uri(bucket, prefix + '/'), { endpoint, throwOnFailure: true });
+for (const version of activeVersions) {
+  if (!keys.some(({ key }) => key === `${prefix}/${version}/manifest.json`)) {
+    fail(`Missing pinned manifest for ${version}. Refusing to prune.`);
+  }
+}
 
 const { all, flatLeftovers, doomed, skippedAsYoung } = planPrune(
   keys,
@@ -163,36 +134,13 @@ if (cleanFlat) {
   for (const [version] of doomed) {
     deletePrefix(S3.s3Uri(bucket, `${prefix}/${version}/`), { endpoint });
   }
-  // A key the CLI mangled cannot be deleted by name: the name it printed is not
-  // the name R2 stored. Delete its parent folder instead. That is safe only when
-  // the parent is DEEPER than the channel prefix -- a leftover sitting directly
-  // under `games/<id>/<channel>/` resolves to the prefix itself, and deleting that
-  // recursively would take the live manifest, latest.json and every build with it.
-  // Artwork is written flat into exactly that level, so this is not hypothetical.
-  let mangled = 0;
   for (const key of flatLeftovers) {
-    if (isMangledKey(key)) {
-      const dir = key.slice(0, key.lastIndexOf('/') + 1);
-      if (!dir || !dir.startsWith(prefix)) continue;
-      if (dir === `${prefix}/`) {
-        console.log(
-          `  refusing to delete ${dir}: that is the channel root, not a leftover folder.`
-        );
-        continue;
-      }
-      mangled += 1;
-      deletePrefix(S3.s3Uri(bucket, dir), { endpoint });
-      continue;
-    }
     run('aws', ['s3', 'rm', S3.s3Uri(bucket, key), '--endpoint-url', endpoint], `Deleting ${key}`);
   }
 
   console.log(
     `\nDone. Removed ${doomed.length} build(s) and ${flatLeftovers.length} flat object(s).`
   );
-  if (mangled > 0) {
-    console.log(`${mangled} key(s) had a mangled encoding; deleted their parent folders instead.`);
-  }
   process.exit(0);
 }
 

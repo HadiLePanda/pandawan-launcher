@@ -126,9 +126,7 @@ export const IMMUTABLE = 'public, max-age=31536000, immutable';
  * List every object under a prefix, with the date and size `aws s3 ls` printed.
  *
  * `--only-show-keys` and `--encoding` are rejected by this AWS CLI build, so the
- * default "<date> <time> <size> <key>" listing is parsed instead. isMangledKey
- * flags a key the CLI could not encode to the console codepage, so a caller can
- * delete its parent prefix rather than guess at the name.
+ * default "<date> <time> <size> <key>" listing is parsed instead.
  *
  * `throwOnFailure` lets the in-process dashboard caller report the error instead
  * of exiting: a failed listing killed the whole server, along with the watchdog's
@@ -157,15 +155,6 @@ export function listKeysWithMeta(keyPrefix, { endpoint, throwOnFailure = false }
       };
     })
     .filter((entry) => entry !== null);
-}
-
-/**
- * True when a key contains U+FFFD, meaning the CLI lost bytes while encoding
- * the key for output. Deleting such a key literally would fail, and guessing at
- * the original characters would risk hitting a different object.
- */
-export function isMangledKey(key) {
-  return key.includes('\uFFFD');
 }
 
 /**

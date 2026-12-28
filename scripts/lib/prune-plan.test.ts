@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planPrune, readActiveVersion, readPinnedVersions } from '../../scripts/lib/prune-plan.mjs';
+import { planPrune, pruneProtection } from '../../scripts/lib/prune-plan.mjs';
 
 const PREFIX = 'games/example-game/alpha';
 const key = (rest) => `${PREFIX}/${rest}`;
@@ -91,20 +91,6 @@ describe('planPrune', () => {
   });
 });
 
-describe('readActiveVersion', () => {
-  it('reads the version from manifest JSON', () => {
-    expect(readActiveVersion('{"version":"0.4.0"}')).toBe('0.4.0');
-  });
-
-  it('returns null rather than throwing on junk or missing input', () => {
-    // A malformed manifest must degrade to "keep the newest", never to a crash
-    // that skips the prune entirely with no explanation.
-    expect(readActiveVersion('not json')).toBeNull();
-    expect(readActiveVersion('{}')).toBeNull();
-    expect(readActiveVersion(null)).toBeNull();
-  });
-});
-
 describe('planPrune on a per-platform channel', () => {
   const PINNED = [
     key('0.4.0/example-game.exe'),
@@ -173,17 +159,39 @@ describe('planPrune --older-than', () => {
   });
 });
 
-describe('readPinnedVersions', () => {
-  it('reads one version per platform', () => {
+describe('pruning live channels', () => {
+  const manifest = {
+    game_id: 'example-game',
+    channel: 'alpha',
+    version: '1.0.0',
+    build_number: 1,
+    files: [{ path: 'demo.exe' }],
+  };
+  const pins = { windows: { version: '1.0.0', build: 1 } };
+  const base_url = 'https://example.invalid/' + PREFIX + '/1.0.0/';
+  it('blocks cleanup while any active build still uses the channel root', () => {
+    expect(pruneProtection(PREFIX, manifest, pins).versioned).toBe(false);
     expect(
-      readPinnedVersions('{"windows":{"version":"0.4.0"},"macos":{"version":"0.3.9"}}')
-    ).toEqual({ windows: '0.4.0', macos: '0.3.9' });
+      pruneProtection(
+        PREFIX,
+        { ...manifest, platforms: { windows: { base_url }, macos: {} } },
+        pins
+      ).versioned
+    ).toBe(false);
+    expect(pruneProtection(PREFIX, { ...manifest, base_url }, pins).versioned).toBe(true);
   });
-
-  it('returns null on junk or missing input, and an empty map for a flat manifest', () => {
-    // Null means "protect nothing", which planPrune handles by keeping the newest.
-    expect(readPinnedVersions('nope')).toBeNull();
-    expect(readPinnedVersions('{"version":"0.4.0"}')).toEqual({});
-    expect(readPinnedVersions(null)).toBeNull();
+  it('rejects missing or malformed pins and mismatched channels', () => {
+    for (const bad of [null, {}, { windows: {} }, { windows: { version: '../bad', build: 1 } }]) {
+      expect(() => pruneProtection(PREFIX, manifest, bad)).toThrow();
+    }
+    expect(() => pruneProtection('games/other/alpha', manifest, pins)).toThrow();
+  });
+  it('refuses ambiguous keys and protects flat artwork', () => {
+    for (const bad of [key('dir/\uFFFD'), PREFIX + '-other/game.exe']) {
+      expect(() => planPrune([bad], PREFIX, 1, '1.0.0')).toThrow();
+    }
+    expect(planPrune([key('icon.png'), key('old.exe')], PREFIX, 1, '1.0.0').flatLeftovers).toEqual([
+      key('old.exe'),
+    ]);
   });
 });

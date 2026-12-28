@@ -1,3 +1,27 @@
+import { validatePin, validatePins } from './game-pins.mjs';
+
+// A flat build may own any channel file, including folders starting with a digit.
+export function pruneProtection(prefix, manifest, pins) {
+  if (
+    `games/${manifest?.game_id}/${manifest?.channel ?? 'stable'}` !== prefix ||
+    !pins ||
+    !Object.keys(pins).length
+  )
+    throw Error('Cannot verify the active channel.');
+  validatePins(pins);
+  validatePin({ version: manifest.version, build: manifest.build_number });
+  const versions = new Set([manifest.version, ...Object.values(pins).map((pin) => pin.version)]);
+  const builds = manifest.platforms ? Object.values(manifest.platforms) : [manifest];
+  const versioned =
+    builds.length > 0 &&
+    builds.every(
+      (build) =>
+        build?.base_url &&
+        new URL(build.base_url).pathname.startsWith(`/${prefix}/${manifest.version}/`)
+    );
+  return { activeVersions: [...versions], versioned };
+}
+
 /**
  * Which builds a prune may delete.
  *
@@ -38,6 +62,12 @@ export function planPrune(
   const pinned = new Set(
     (Array.isArray(activeVersion) ? activeVersion : [activeVersion]).filter(Boolean)
   );
+  for (const entry of keys) {
+    const name = nameOf(entry);
+    if (!name.startsWith(prefix + '/') || name.includes('\uFFFD')) {
+      throw Error('Unsafe or unreadable object key. Refusing to prune.');
+    }
+  }
   const versions = new Map();
   for (const entry of keys) {
     const rest = nameOf(entry)
@@ -81,6 +111,8 @@ export function planPrune(
       .slice(prefix.length + 1)
       .split('/');
     if (CHANNEL_FILES.has(rest[0])) return false;
+    // The catalog can reference artwork independently of the active build.
+    if (/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(nameOf(entry))) return false;
     return !isVersionSegment(rest[0]);
   });
 
@@ -120,42 +152,4 @@ export function planPrune(
             )
             .map(([version]) => version),
   };
-}
-
-/**
- * Every version currently pinned on a channel, keyed by platform.
- *
- * This is what makes a per-platform prune safe. A channel can have Windows on
- * 0.4.0 and macOS on 0.3.9 at once, and deleting 0.3.9 would not remove history —
- * it would remove macOS's game entirely.
- */
-export function readPinnedVersions(indexJson) {
-  if (!indexJson) return null;
-  try {
-    const parsed = JSON.parse(indexJson);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const out = {};
-    for (const [platform, entry] of Object.entries(parsed)) {
-      if (entry && typeof entry.version === 'string') out[platform] = entry.version;
-    }
-    return out;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The version the live manifest names, or null when it cannot be read.
- *
- * Read best-effort: when this fails the caller keeps the newest build only, which
- * is the safe direction to be wrong in.
- */
-export function readActiveVersion(manifestJson) {
-  if (!manifestJson) return null;
-  try {
-    const parsed = JSON.parse(manifestJson);
-    return parsed?.version ?? null;
-  } catch {
-    return null;
-  }
 }
