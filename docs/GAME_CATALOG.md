@@ -6,6 +6,7 @@ This launcher is data-driven: it ships with only a catalog URL and resolves game
 
 ```
 {origin}/launcher/catalog.json                  # game index (id, channel, display overrides)
+{origin}/launcher/catalog.json.sig              # minisign signature of the catalog
 {origin}/launcher/news.json                     # global news feed
 {origin}/games/{id}/{channel}/manifest.json     # current build for the channel
 {origin}/games/{id}/{channel}/manifest.json.sig # minisign signature of that manifest
@@ -18,28 +19,49 @@ This launcher is data-driven: it ships with only a catalog URL and resolves game
 
 Build bytes live under a version-stamped path so a one-year immutable cache header
 is truthful — the bytes at a given URL never change. The manifest and catalog are
-mutable and never cached.
+mutable and served with a no-cache header.
 
 A `--platform` publish gives each platform its own directory under the version.
 A flat `--input-dir` publish writes straight under `{version}/` with no platform
 directory. The manifest's `base_url` names the directory its files live in, so
 the client never has to guess which shape it got.
 
+### Client-side cache
+
+The launcher stores up to 500 entries in `http-cache.json` in the app log
+directory. See `src/lib/http-cache.ts`.
+
+- Version-stamped manifests are immutable, so their cache entries never expire.
+- Mutable documents (catalog, `latest.json`, channel-root manifest) are reused for
+  up to one hour.
+- A signed document and its `.sig` are cached as **one** entry; two entries would
+  expire at different instants and refresh the bytes against a stale signature.
+- A failed network read can reuse an expired copy. The launcher still checks
+  the signature before using a signed document.
+
 ### Signatures
 
-Every manifest and `latest.json` is published with a `.sig` beside it, and the launcher
-refuses a document whose signature is missing or wrong. The manifest names each file's
-SHA256, so without this anyone who can write to the bucket can publish a build whose
-hashes match the files they planted.
+The publisher signs the exact bytes of the catalog, manifests and game indexes
+with the updater key. It uploads each `.sig` before the document. The launcher
+verifies each pair against `src-tauri/updater.pub`. This protects channel
+selection, platform versions and file hashes.
 
-The signature is minisign, over the exact bytes, written by `publish-game.mjs` and
-`publish-metadata.mjs` with the key that also signs launcher updates, and checked
-against the public key pinned in `src-tauri/updater.pub`. Three consequences:
+If the index is absent, the launcher can use the signed channel manifest.
+If the index exists without a valid signature, the launcher refuses it.
 
-- The secret key must be present to publish, or the run stops before uploading.
-- The `.sig` is uploaded before the document it signs, at each path.
-- A manifest written by anything else, or by an older checkout, has no signature and no
-  client accepts it. Republish the game instead.
+### Repair previews
+
+Confirm the source of any unsigned document before signing it. These commands
+make no remote changes.
+
+- `npm run resign:manifests -- --game-id {id} --channel {ch}` checks for missing signatures.
+- `npm run backfill:latest -- --game-id {id} --channel {ch}` checks the platform
+  index against signed versioned manifests. Backfill cannot create missing builds.
+- `npm run publish:catalog -- --resign --dry-run` previews signing an existing
+  catalog. Keep `--dry-run` for previews. This script can write without
+  `--confirm`. It refuses an invalid signature.
+
+### Platform versions
 
 `latest.json` exists because platforms ship independently: one `manifest.json`
 cannot say "Windows is on 1.2.0 but macOS is still on 1.1.0". It maps each platform
@@ -210,6 +232,10 @@ Important notes:
 - `build_number` is what detects updates: the launcher compares it with the
   installed build and updates when it is higher, and a channel switch also
   triggers an update. `version` is display text; the launcher never compares it.
+  The client also records the highest build it has installed per game and channel
+  (`version-floors.json` in the app data dir) and **refuses a lower build**, so
+  replaying an old signed manifest cannot roll a client back. See the rollback
+  note below.
 - `game_id` and `channel` must match the path segment in the CDN URL.
 
 ## `news.json`
@@ -256,10 +282,9 @@ build bytes, then writes `manifest.json` and `latest.json` for the channel.
 so publishing it early would let a client resolve a manifest whose files are not
 there yet. `npm run dashboard` wraps the same verb in a form.
 
-To ship a new version, publish it. Build bytes go to a new version-stamped
-directory, so the previous version stays downloadable and players can roll back
-by republishing its manifest. No launcher rebuild, and no catalog edit unless the
-game is new.
+To roll back, publish the older binary under a new version with a higher
+build number. The launcher rejects builds below the recorded floor for that
+game and channel.
 
 ## Separation of concerns
 
@@ -273,4 +298,7 @@ This keeps the launcher modular: adding a game only touches the catalog; shippin
 
 ## Local override (dev / QA)
 
-Place `catalog.override.json` in the app data directory. The launcher will try it only after the remote catalog fails. End users never see or edit this file.
+For QA, place `catalog.override.json` in the app data directory. The launcher
+checks the signed remote catalog or its cached copy first. It then tries the
+override before the embedded catalog. Release builds filter development games
+from every source. This filter does not restrict direct access to public files.
