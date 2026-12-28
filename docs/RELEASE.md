@@ -10,7 +10,7 @@ Sticky-note guide for shipping a new Pandawan Launcher version.
 | Build   | CI  | `release.yml` builds the selected platforms and drafts the GitHub release       |
 | Publish | CI  | merges `latest.json` into the bucket and refreshes the website's download index |
 
-All three platforms are built and published by CI.
+Windows and macOS are built and published by CI.
 
 ## Files this touches
 
@@ -58,8 +58,8 @@ builds. CI builds from the committed file and does not sync, so run
    npm run release -- minor --confirm  # do it
    ```
 
-   The real run writes the four version files, commits only those files, tags
-   `v<version>`, pushes the branch, then pushes the tag. With no level it bumps
+   The confirmed run updates and commits only the five version files. It pushes
+   the branch before it creates and pushes the `v<version>` tag. With no level it bumps
    the patch version. It refuses a non-semver version, a branch other than
    `main`, a dirty tree (untracked files do not count) and a tag that already
    exists. The dry run reports the same refusals.
@@ -69,7 +69,7 @@ builds. CI builds from the committed file and does not sync, so run
    - A plan job turns the `platforms` input into the build matrix. A tag push
      carries no input, so it builds Windows and macOS (universal). A dispatch can
      narrow it with
-     `gh workflow run release.yml -f platforms=windows`.
+     `gh workflow run release.yml --ref v0.4.0 -f platforms=windows`.
    - Each leg builds and signs its bundle and drafts a GitHub release. The
      draft is a build record: its asset URLs point at R2, so nothing needs the
      GitHub copy public.
@@ -79,7 +79,11 @@ builds. CI builds from the committed file and does not sync, so run
      (`scripts/lib/latest-merge.mjs`), uploads the bundles under an immutable
      cache header and `latest.json` with no-store, then refreshes
      `launcher/downloads.json` with `publish-launcher.mjs --index-only`, which
-     folds its platforms into the live index instead of replacing it.
+     folds its platforms into the live index instead of replacing it. The index
+     is signed (the job injects `TAURI_SIGNING_PRIVATE_KEY` as an env var; no
+     key file touches the runner), and a live index without a valid signature is
+     refused rather than merged. See
+     [DOWNLOADS_INTEGRITY.md](./DOWNLOADS_INTEGRITY.md).
 
 4. **Nothing further is needed from you.** Players update from the endpoint in
    `src-tauri/tauri.conf.json` (the `launcher/latest.json` path on R2).
@@ -130,18 +134,11 @@ tauri:build` prints the Windows installer's state after every build.
 
 ### Windows
 
-Windows is built on this machine, so the certificate goes there.
-
-1. Buy a code-signing certificate. OV clears the publisher prompt; EV also starts with
-   SmartScreen reputation.
-2. Import it into the build machine's certificate store:
-
-   ```powershell
-   Import-PfxCertificate -FilePath .\codesign.pfx -CertStoreLocation Cert:\CurrentUser\My
-   ```
-
-3. Put the thumbprint in `bundle.windows.certificateThumbprint` in
-   `src-tauri/tauri.conf.json` and commit it.
+The Windows job runs on `windows-latest`. A certificate installed on a
+developer machine is unavailable to that job. If code signing is added, configure
+signing on the runner. For a certificate in the Windows certificate store,
+`bundle.windows.certificateThumbprint` must match the installed certificate.
+Keep that setting specific to the signing job so local builds still work.
 
 ### macOS (CI)
 
