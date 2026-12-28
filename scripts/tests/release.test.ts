@@ -94,6 +94,7 @@ it('publishes two independent builds, retries a failed copy and rejects tampered
       'skip.txt',
       ...extra,
     ]);
+  expect(() => game(1, '--exclude', 'Demo.exe')).toThrow(/missing or excluded/);
   game(1, '--dry-run');
   expect(existsSync(local('bucket/games'))).toBe(false);
   game(1);
@@ -137,4 +138,34 @@ it('repairs a launcher release from page two and preserves the other platform', 
   expect(manifest.platforms['windows-x86_64'].url).toMatch(/launcher\/Demo-setup.exe$/);
   expect(read('bucket/launcher/Demo-setup.exe')).toBe('installer');
   expect(signed('launcher/downloads.json').platforms.windows).toHaveLength(1);
+}, 30000);
+
+it('reads the Mac executable from binary plists without guessing from the Windows name', () => {
+  const contents = local('mac/Demo.app/Contents');
+  mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
+  writeFileSync(path.join(contents, 'MacOS', 'Inner'), 'fixture');
+  execFileSync(
+    'python',
+    [
+      '-c',
+      "import plistlib; plistlib.dump({'CFBundleExecutable':'Inner'}, open('Info.plist','wb'), fmt=plistlib.FMT_BINARY)",
+    ],
+    { cwd: contents }
+  );
+  publish('game', [
+    '--game-id',
+    'sample',
+    '--channel',
+    'stable',
+    '--version',
+    '1.0.0',
+    '--build-number',
+    '1',
+    '--executable',
+    'Demo.exe',
+    '--platform',
+    'macos=mac',
+  ]);
+  const manifest = signed('games/sample/stable/1.0.0/manifest.json');
+  expect(manifest.platforms.macos.executable).toBe('Demo.app/Contents/MacOS/Inner');
 }, 30000);

@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import json
 import os
+import plistlib
 import sys
 from pathlib import Path
 from datetime import datetime, timezone
@@ -164,44 +165,21 @@ def parse_platform_specs(specs: list[str] | None) -> list[tuple[str, Path]]:
 
 
 def platform_executable(platform: str, build_dir: Path, fallback: str) -> str:
-    """The main binary the launcher should start for this platform's build.
-
-    Windows is just the .exe. A macOS build is a .app bundle, and the process to
-    start is the binary inside Contents/MacOS rather than the bundle itself, so
-    the path has to be derived from the build. Both the bundle name and the inner
-    binary name are read from disk: Unity lets either be set in Player Settings,
-    so hardcoding either would break the moment a build is renamed.
-
-    Falls back to the manifest's top-level executable if the bundle is not found,
-    which keeps a mis-shaped macOS build from producing a manifest that points at
-    nothing.
-    """
+    """Read the executable name from either an XML or binary macOS plist."""
     if platform != "macos":
-        return fallback
+        return fallback.replace("\\", "/")
 
-    bundles = [p for p in build_dir.iterdir() if p.suffix == ".app"]
+    bundles = [p for p in build_dir.glob("*.app") if p.is_dir()]
     if len(bundles) != 1:
         return fallback
 
-    plist = bundles[0] / "Contents" / "Info.plist"
-    exe_name = fallback
-    if plist.exists():
-        # Minimal scan rather than a plist parser: this file only ever needs one
-        # string, and the build machine has no plistlib guarantee across versions.
-        try:
-            text = plist.read_text(encoding="utf-8", errors="replace")
-            marker = "<key>CFBundleExecutable</key>"
-            idx = text.find(marker)
-            if idx != -1:
-                rest = text[idx + len(marker):]
-                start = rest.find("<string>")
-                end = rest.find("</string>")
-                if start != -1 and end > start:
-                    exe_name = rest[start + len("<string>"):end].strip()
-        except OSError:
-            pass
-
-    return f"{bundles[0].name}/Contents/MacOS/{exe_name}"
+    contents = bundles[0] / "Contents"
+    plist = contents / "Info.plist"
+    if not plist.exists():
+        return fallback
+    with plist.open("rb") as source:
+        name = plistlib.load(source)["CFBundleExecutable"]
+    return f"{bundles[0].name}/Contents/MacOS/{name}"
 
 
 def build_file_entries(input_dir: Path, excludes: tuple[str, ...]) -> list[dict]:
@@ -265,6 +243,15 @@ def generate_manifest(args) -> dict:
 
     for platform, dir_path in platform_dirs:
         entries = build_file_entries(dir_path, excludes)
+        executable = platform_executable(platform, dir_path, args.executable)
+        windows = platform in (None, "windows")
+        paths = {e["path"].casefold() if windows else e["path"]: e["path"] for e in entries}
+        if len(paths) != len(entries):
+            raise ValueError(f"Duplicate file names in {dir_path}")
+        key = executable.casefold() if windows else executable
+        if key not in paths:
+            raise ValueError(f"Executable {executable!r} is missing or excluded from {dir_path}")
+        executable = paths[key]
         entry_base = base_url if platform is None else f"{base_url}/{platform}"
 
         if platform is None:
@@ -272,7 +259,7 @@ def generate_manifest(args) -> dict:
             flat_base = entry_base
         else:
             platforms[platform] = {
-                "executable": platform_executable(platform, dir_path, args.executable),
+                "executable": executable,
                 "base_url": f"{entry_base}/",
                 "size_bytes": sum(e["size"] for e in entries),
                 "files": entries,
@@ -290,7 +277,7 @@ def generate_manifest(args) -> dict:
         "version": args.version,
         "build_number": args.build_number,
         "channel": channel,
-        "executable": args.executable,
+        "executable": args.executable if platforms else executable,
         # Absolute base the client joins each file's relative "url" onto. Carried
         # in the manifest because the version-stamped directory is not derivable
         # from the manifest's own location (the manifest sits one level up).
