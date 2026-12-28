@@ -140,6 +140,30 @@ describe('catalog-service', () => {
     }));
   });
 
+  it.each([false, true])(
+    'filters development games before resolving any manifest (dev=%s)',
+    async (dev) => {
+      vi.stubEnv('DEV', dev);
+      const catalog = makeCatalog({
+        games: [
+          { id: 'pandawan-test-game' },
+          { id: 'fixture', developmentOnly: true },
+          { id: 'public', channel: 'alpha' },
+        ],
+      });
+      const ids = dev ? ['pandawan-test-game', 'fixture', 'public'] : ['public'];
+      (commands.fetchRemoteText as Mock).mockImplementation(() => okBody(catalog));
+      (readTextFile as Mock).mockResolvedValue(JSON.stringify(catalog));
+      (globalThis.fetch as Mock).mockResolvedValue(okResponse(catalog));
+      const sources = await Promise.all([
+        service.fetchRemoteCatalog('https://cdn.example.com/launcher/catalog.json'),
+        service.loadLocalOverrideCatalog(),
+        service.loadEmbeddedCatalog(),
+      ]);
+      for (const source of sources) expect(source?.games.map((game) => game.id)).toEqual(ids);
+    }
+  );
+
   describe('channel handling', () => {
     it('keeps a manifest-declared channel', async () => {
       (commands.fetchRemoteText as Mock).mockResolvedValue(

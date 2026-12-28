@@ -9,6 +9,7 @@ import {
   resolveUnavailableGameInfo,
   versionedManifestUrl,
 } from './cdn';
+import { isDevelopmentGame } from './catalog-visibility';
 import { commands } from './commands';
 import { CommandError, unwrapResult } from './errors';
 import i18n from './i18n';
@@ -183,6 +184,12 @@ export async function loadCatalog(): Promise<ResolvedCatalog> {
   throw new Error(i18n.t('errors.catalogLoadFailed'));
 }
 
+function visibleCatalog(value: unknown): GameCatalog {
+  validateCatalog(value);
+  if (import.meta.env.DEV) return value;
+  return { ...value, games: value.games.filter((game) => !isDevelopmentGame(game)) };
+}
+
 export async function fetchRemoteCatalog(url: string): Promise<GameCatalog> {
   // The catalog names each game's channel, and the launcher follows it. Unsigned,
   // an R2 writer can flip that field to a prerelease channel and every client
@@ -190,9 +197,7 @@ export async function fetchRemoteCatalog(url: string): Promise<GameCatalog> {
   // signed. A bucket still serving the pre-signing catalog falls back to the
   // embedded copy until `npm run publish:catalog -- --resign --confirm` runs.
   const body = await fetchSigned(url);
-  const catalog = JSON.parse(body);
-  validateCatalog(catalog);
-  return catalog as GameCatalog;
+  return visibleCatalog(JSON.parse(body));
 }
 
 export async function loadEmbeddedCatalog(): Promise<GameCatalog | null> {
@@ -202,9 +207,7 @@ export async function loadEmbeddedCatalog(): Promise<GameCatalog | null> {
     const response = await fetch('/catalog.json');
     if (!response.ok) return null;
 
-    const catalog = await response.json();
-    validateCatalog(catalog);
-    embeddedCatalog = catalog as GameCatalog;
+    embeddedCatalog = visibleCatalog(await response.json());
     return embeddedCatalog;
   } catch (err) {
     logger.warn('No embedded catalog found', { error: String(err) });
@@ -217,9 +220,7 @@ export async function loadLocalOverrideCatalog(): Promise<GameCatalog | null> {
     const content = await readTextFile(CATALOG_OVERRIDE_FILE_NAME, {
       baseDir: BaseDirectory.AppData,
     });
-    const parsed = JSON.parse(content) as GameCatalog;
-    validateCatalog(parsed);
-    return parsed;
+    return visibleCatalog(JSON.parse(content));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (message.includes('No such file') || message.includes('os error 2')) return null;

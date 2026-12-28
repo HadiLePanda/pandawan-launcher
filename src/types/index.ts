@@ -202,6 +202,7 @@ export interface GameCatalog {
 
 export interface CatalogGameEntry {
   id: string;
+  developmentOnly?: boolean;
   channel?: string;
   /**
    * Channels this game is actually published to. The picker only offers these,
