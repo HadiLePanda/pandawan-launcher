@@ -1,4 +1,4 @@
-import { lockPublisher } from './publish-lock.mjs';
+import { lockPublisher, runPublishWrite } from './publish-lock.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -58,7 +58,10 @@ export function requireEnv(name, hint) {
 /** `throwOnFailure` lets the in-process dashboard caller report the error instead of exiting. */
 export function run(command, args, label, { throwOnFailure = false } = {}) {
   console.log(`\n→ ${label}`);
-  const res = spawnSync(command, args, { stdio: 'inherit', shell: false });
+  const res =
+    command === 'aws'
+      ? runPublishWrite(args)
+      : spawnSync(command, args, { stdio: 'inherit', shell: false });
   if (res.error) {
     const message = `could not run ${command}: ${res.error.message}`;
     if (throwOnFailure) throw new Error(message);
@@ -196,22 +199,18 @@ export function abortStaleMultipartUploads(keyPrefix, { endpoint, bucket } = {})
   console.log(`\n→ Aborting ${relevant.length} incomplete upload(s) from an earlier run:`);
   for (const upload of relevant) {
     console.log(`   ${upload.Key}`);
-    spawnSync(
-      'aws',
-      [
-        's3api',
-        'abort-multipart-upload',
-        '--bucket',
-        bucket,
-        '--key',
-        upload.Key,
-        '--upload-id',
-        upload.UploadId,
-        '--endpoint-url',
-        endpoint,
-      ],
-      { stdio: 'inherit', shell: false }
-    );
+    runPublishWrite([
+      's3api',
+      'abort-multipart-upload',
+      '--bucket',
+      bucket,
+      '--key',
+      upload.Key,
+      '--upload-id',
+      upload.UploadId,
+      '--endpoint-url',
+      endpoint,
+    ]);
   }
   return relevant.length;
 }

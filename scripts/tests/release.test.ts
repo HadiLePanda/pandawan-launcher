@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   cpSync,
   existsSync,
@@ -70,6 +71,68 @@ function signed(name: string) {
   expect(verifySignedFile(file, file + '.sig', pub)).toBe(true);
   return JSON.parse(read('bucket/' + name));
 }
+
+it('recovers only a dead local publisher between writes', async () => {
+  const boot = [
+    '--import',
+    new URL('./offline.mjs', import.meta.url).href,
+    '--input-type=module',
+    '-e',
+  ];
+  const acquire = `
+    import { acquirePublishLock, runPublishWrite } from './scripts/lib/publish-lock.mjs';
+    const release = acquirePublishLock({bucket:'test', endpoint:'https://test.invalid'});
+  `;
+  const retry = () =>
+    execFileSync(process.execPath, [...boot, acquire + 'release();'], {
+      cwd: root,
+      env,
+      stdio: 'pipe',
+    });
+  const child = spawn(
+    process.execPath,
+    [
+      ...boot,
+      acquire +
+        `
+      runPublishWrite(['s3', 'cp', 'src-tauri/tauri.conf.json', 's3://test/example']);
+      process.stdin.resume();
+      console.log("ready");
+    `,
+    ],
+    { cwd: root, env }
+  );
+  const exited = once(child, 'exit');
+  try {
+    await Promise.race([once(child.stdout, 'data'), exited]);
+    expect(child.exitCode).toBeNull();
+    const owner = read('bucket/_publish.lock');
+    expect(retry).toThrow(/Publisher lock held/);
+    expect(read('bucket/_publish.lock')).toBe(owner);
+  } finally {
+    child.kill('SIGKILL');
+    await exited;
+  }
+  const lock = local('bucket/_publish.lock');
+  const abandoned = read('bucket/_publish.lock');
+  writeFileSync(lock, 'different owner');
+  expect(retry).toThrow(/Publisher lock held/);
+  expect(read('bucket/_publish.lock')).toBe('different owner');
+  writeFileSync(lock, abandoned);
+  retry();
+  expect(read('bucket/_publish.lock')).toBe('');
+
+  // Stop inside the simulated AWS call, before the parent knows it finished.
+  execFileSync(process.execPath, [...boot, acquire + "runPublishWrite(['s3','interrupt']);"], {
+    cwd: root,
+    env,
+  });
+  const interrupted = read('bucket/_publish.lock');
+  expect(interrupted).not.toBe('');
+  expect(retry).toThrow(/Publisher lock held/);
+  expect(read('bucket/_publish.lock')).toBe(interrupted);
+  rmSync(local('bucket/_publish.lock'));
+}, 30000);
 
 it('publishes two independent builds, retries a failed copy and rejects tampered pins', () => {
   mkdirSync(local('game'));

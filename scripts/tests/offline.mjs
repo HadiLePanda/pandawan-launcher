@@ -50,6 +50,7 @@ childProcess.spawnSync = (cmd, args, options) => {
     return { status: 0 };
   }
   if (cmd !== 'aws') throw Error(cmd);
+  if (args[1] === 'interrupt') process.exit(0);
   if (args[0] === 's3api' && args.includes('_publish.lock')) {
     const file = path.join(bucket, '_publish.lock');
     const owner = existsSync(file) ? readFileSync(file, 'utf8') : null;

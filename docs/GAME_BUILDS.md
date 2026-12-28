@@ -178,6 +178,11 @@ The dashboard, CLI and release workflow share one R2 lock per bucket.
 Use an AWS CLI with conditional PutObject support. A dry run skips the lock.
 If another publisher holds it, wait for that run to finish, then retry.
 
-An empty `_publish.lock` is idle. A killed publisher can leave a nonempty lock.
-Check all dashboard, CLI and CI jobs before deleting a stranded lock in R2.
-Never clear a lock based on its age. Older scripts bypass this protection.
+An empty `_publish.lock` is idle. Retry from the same checkout after a crash.
+The publisher can reclaim a lock if the local process is gone and the record
+in `.publish/` matches the R2 lock. Each AWS write removes that record until
+the command returns. An upload can outlive its parent.
+
+Remote locks, missing records and uncertain process checks still block writes.
+Check all dashboard, CLI, CI and AWS processes before deleting a stranded lock
+in R2. Never clear a lock based on its age. Older scripts bypass this protection.
