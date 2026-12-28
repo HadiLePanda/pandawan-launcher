@@ -148,6 +148,19 @@ npm run publish:catalog
 `publish:catalog` is required whenever a game is added or its channel changes.
 Without it the launcher cannot discover the game.
 
+Use `--dry-run` to review the file counts before publishing. Each platform
+uses its last signed build as a copy source. Matching files copy inside R2.
+Changed files upload from disk. If a copy fails, the publisher uploads the
+local file. Use `--full-upload` to skip remote copies for a new version.
+Each version has its own files, so pruning an old version cannot break a newer one.
+
+## Failed updates
+
+The launcher downloads changed files into a sibling folder. A retry can reuse
+verified files or resume a partial download. The launcher keeps backups during
+the file swap and restores them if the swap or installation record write fails.
+This does not cover a power loss during the swap.
+
 ## Rollback
 
 Keep the previous build's files in the bucket. Replaying the old manifest no longer
