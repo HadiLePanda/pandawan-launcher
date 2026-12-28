@@ -86,7 +86,7 @@ const keyPath = secretKeyPath(repoRoot);
 const keyCheck = checkReleaseKey(keyPath);
 if (!keyCheck.ok) fail(keyCheck.detail);
 
-const { bucket, cdnOrigin, endpoint } = r2Config();
+const { bucket, cdnOrigin, endpoint } = r2Config({ publish: !dryRun });
 const prefix = `games/${gameId}/${channel}`;
 
 // Build bytes go under a version-stamped directory so the IMMUTABLE cache header

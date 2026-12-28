@@ -1,3 +1,4 @@
+import { withPublishLock } from '../../lib/publish-lock.mjs';
 import { createHash } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -178,81 +179,86 @@ export function artworkRoutes({
       const key = `${prefix}/${objectName}`;
       const objectUrl = `${String(cdnOrigin).replace(/\/+$/, '')}/${key}`;
 
-      // Content addressing makes the same image the same object, so the check is by
-      // HASH, not by the exact key: the same bytes already on the bucket - even
-      // published as this game's icon - are a no-op rather than a second copy.
-      let existing = null;
-      try {
-        const keys = await listKeysWithMeta(S3.s3Uri(bucket, prefix), {
-          endpoint,
-          throwOnFailure: true,
-        });
-        existing = keys.find((entry) => {
-          const name = String(entry?.key ?? '').slice(prefix.length + 1);
-          return !name.includes('/') && new RegExp(`-${hash}\\.[a-z0-9]+$`, 'i').test(name);
-        });
-      } catch (err) {
-        res.writeHead(500, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: `could not read the bucket: ${String(err)}` }));
-        return;
-      }
+      const uploadArtwork = async () => {
+        // Content addressing makes the same image the same object, so the check is by
+        // HASH, not by the exact key: the same bytes already on the bucket - even
+        // published as this game's icon - are a no-op rather than a second copy.
+        let existing = null;
+        try {
+          const keys = await listKeysWithMeta(S3.s3Uri(bucket, prefix), {
+            endpoint,
+            throwOnFailure: true,
+          });
+          existing = keys.find((entry) => {
+            const name = String(entry?.key ?? '').slice(prefix.length + 1);
+            return !name.includes('/') && new RegExp(`-${hash}\\.[a-z0-9]+$`, 'i').test(name);
+          });
+        } catch (err) {
+          res.writeHead(500, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: `could not read the bucket: ${String(err)}` }));
+          return;
+        }
 
-      const plan = {
-        key,
-        objectName,
-        url: objectUrl,
-        sizeBytes: bytes.length,
-        duplicate: Boolean(existing),
-        existingName: existing ? String(existing.key).slice(prefix.length + 1) : null,
+        const plan = {
+          key,
+          objectName,
+          url: objectUrl,
+          sizeBytes: bytes.length,
+          duplicate: Boolean(existing),
+          existingName: existing ? String(existing.key).slice(prefix.length + 1) : null,
+        };
+
+        // A dry run is the default. It answers with the consequence - the name the
+        // bytes will land under, derived from their hash, and whether they are
+        // already on the bucket - because the name cannot be known before the bytes
+        // are hashed, which is why the operator's confirm comes AFTER this call and
+        // names both the file and the resulting object.
+        if (payload.confirm !== true) {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, written: false, ...plan }));
+          return;
+        }
+
+        if (existing) {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, written: false, ...plan }));
+          return;
+        }
+
+        const localPath = path.join(
+          artStagingDir,
+          `upload-${Date.now()}-${safeLocalName(check.name)}`
+        );
+        try {
+          await mkdir(artStagingDir, { recursive: true });
+          await writeFile(localPath, bytes);
+          // The same r2.mjs layer the delete path uses. Immutable, because the key
+          // carries a content hash: a changed image lands on a different URL.
+          upload(localPath, S3.s3Uri(bucket, key), {
+            endpoint,
+            cacheControl: IMMUTABLE,
+            throwOnFailure: true,
+          });
+        } catch (err) {
+          res.writeHead(500, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: `could not upload ${objectName}: ${String(err)}` }));
+          return;
+        } finally {
+          // The staged copy is only the bridge to `aws s3 cp`; its failure is not the
+          // operator's problem once the object is written.
+          rm(localPath, { force: true }).catch(() => {});
+        }
+
+        // The listing changed, so the cached read that feeds both the Artwork tab and
+        // the picker is dropped on ACCEPTANCE, matching the delete and
+        // metadata-publish handlers.
+        invalidateCache('/api/art');
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, written: true, ...plan }));
       };
-
-      // A dry run is the default. It answers with the consequence - the name the
-      // bytes will land under, derived from their hash, and whether they are
-      // already on the bucket - because the name cannot be known before the bytes
-      // are hashed, which is why the operator's confirm comes AFTER this call and
-      // names both the file and the resulting object.
-      if (payload.confirm !== true) {
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, written: false, ...plan }));
-        return;
-      }
-
-      if (existing) {
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, written: false, ...plan }));
-        return;
-      }
-
-      const localPath = path.join(
-        artStagingDir,
-        `upload-${Date.now()}-${safeLocalName(check.name)}`
-      );
-      try {
-        await mkdir(artStagingDir, { recursive: true });
-        await writeFile(localPath, bytes);
-        // The same r2.mjs layer the delete path uses. Immutable, because the key
-        // carries a content hash: a changed image lands on a different URL.
-        upload(localPath, S3.s3Uri(bucket, key), {
-          endpoint,
-          cacheControl: IMMUTABLE,
-          throwOnFailure: true,
-        });
-      } catch (err) {
-        res.writeHead(500, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: `could not upload ${objectName}: ${String(err)}` }));
-        return;
-      } finally {
-        // The staged copy is only the bridge to `aws s3 cp`; its failure is not the
-        // operator's problem once the object is written.
-        rm(localPath, { force: true }).catch(() => {});
-      }
-
-      // The listing changed, so the cached read that feeds both the Artwork tab and
-      // the picker is dropped on ACCEPTANCE, matching the delete and
-      // metadata-publish handlers.
-      invalidateCache('/api/art');
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, written: true, ...plan }));
+      return payload.confirm === true
+        ? withPublishLock({ bucket, endpoint }, res, uploadArtwork)
+        : uploadArtwork();
     },
     'POST /api/art/delete': async (req, res, url) => {
       const payload = await readJson(req, res);
@@ -284,75 +290,77 @@ export function artworkRoutes({
         return;
       }
 
-      const object = { key, url: `${String(cdnOrigin).replace(/\/+$/, '')}/${key}` };
+      return withPublishLock({ bucket, endpoint }, res, async () => {
+        const object = { key, url: `${String(cdnOrigin).replace(/\/+$/, '')}/${key}` };
 
-      // CRITICAL: artwork is content-addressed and its URLs are referenced by
-      // catalog.json and manifest.json, so deleting an object something still
-      // points at breaks a live store page. Every published value is checked
-      // FIRST; a referenced object is refused with the fields that name it.
-      const referencedBy = [];
-      const values = [];
-      const [live, local] = await Promise.all([readLiveCatalog(), readLocalCatalog()]);
-      for (const doc of [live.catalog, local.catalog]) {
-        for (const game of doc?.games ?? []) {
-          for (const [field, value] of Object.entries(game ?? {})) {
-            for (const one of Array.isArray(value) ? value : [value]) {
-              if (typeof one === 'string' && one.trim())
-                values.push([`${game?.id ?? 'a game'}.${field}`, one]);
+        // CRITICAL: artwork is content-addressed and its URLs are referenced by
+        // catalog.json and manifest.json, so deleting an object something still
+        // points at breaks a live store page. Every published value is checked
+        // FIRST; a referenced object is refused with the fields that name it.
+        const referencedBy = [];
+        const values = [];
+        const [live, local] = await Promise.all([readLiveCatalog(), readLocalCatalog()]);
+        for (const doc of [live.catalog, local.catalog]) {
+          for (const game of doc?.games ?? []) {
+            for (const [field, value] of Object.entries(game ?? {})) {
+              for (const one of Array.isArray(value) ? value : [value]) {
+                if (typeof one === 'string' && one.trim())
+                  values.push([`${game?.id ?? 'a game'}.${field}`, one]);
+              }
             }
           }
         }
-      }
-      // games/<id>/<channel>/<name>: the channel's manifest can name the object
-      // even when no catalog entry does.
-      const [, gameId, channel] = segments;
-      try {
-        const meta = await readGameMetadata(gameId ?? '', channel ?? '', {
-          cdnOrigin,
-          fields: FIELDS,
-        });
-        for (const [flag, field] of Object.entries(meta.fields ?? {})) {
-          const value = field?.value;
-          for (const one of Array.isArray(value) ? value : String(value ?? '').split(',')) {
-            if (String(one).trim()) values.push([flag, String(one)]);
+        // games/<id>/<channel>/<name>: the channel's manifest can name the object
+        // even when no catalog entry does.
+        const [, gameId, channel] = segments;
+        try {
+          const meta = await readGameMetadata(gameId ?? '', channel ?? '', {
+            cdnOrigin,
+            fields: FIELDS,
+          });
+          for (const [flag, field] of Object.entries(meta.fields ?? {})) {
+            const value = field?.value;
+            for (const one of Array.isArray(value) ? value : String(value ?? '').split(',')) {
+              if (String(one).trim()) values.push([flag, String(one)]);
+            }
           }
+        } catch {
+          // A manifest that cannot be read does not excuse skipping the catalog
+          // check that already ran.
         }
-      } catch {
-        // A manifest that cannot be read does not excuse skipping the catalog
-        // check that already ran.
-      }
-      for (const [field, value] of values) {
-        if (referencesObject(value, object)) referencedBy.push(field);
-      }
+        for (const [field, value] of values) {
+          if (referencesObject(value, object)) referencedBy.push(field);
+        }
 
-      if (referencedBy.length) {
-        res
-          .writeHead(409)
-          .end(
-            `${key} is still referenced by ${[...new Set(referencedBy)].join(', ')}; ` +
-              'deleting it would break a live page, so it was not deleted.'
-          );
-        return;
-      }
+        if (referencedBy.length) {
+          res
+            .writeHead(409)
+            .end(
+              `${key} is still referenced by ${[...new Set(referencedBy)].join(', ')}; ` +
+                'deleting it would break a live page, so it was not deleted.'
+            );
+          return;
+        }
 
-      try {
-        // throwOnFailure: a plain run() calls process.exit(1) on a non-zero aws
-        // exit, which would kill the dashboard instead of reporting the refusal.
-        deleteObject(S3.s3Uri(bucket, key), { endpoint, throwOnFailure: true });
-      } catch (err) {
-        res.writeHead(500).end(`could not delete ${key}: ${String(err)}`);
-        return;
-      }
+        try {
+          // throwOnFailure: a plain run() calls process.exit(1) on a non-zero aws
+          // exit, which would kill the dashboard instead of reporting the refusal.
+          deleteObject(S3.s3Uri(bucket, key), { endpoint, throwOnFailure: true });
+        } catch (err) {
+          res.writeHead(500).end(`could not delete ${key}: ${String(err)}`);
+          return;
+        }
 
-      // The listing changed, as did the metadata read that marks which object each
-      // field points at, the inventory the rail is built from, and the catalog
-      // whose entries name these URLs.
-      invalidateCache('/api/art');
-      invalidateCache('/api/meta');
-      invalidateCache('/api/inventory');
-      invalidateCache('/api/catalog');
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, deleted: key }));
+        // The listing changed, as did the metadata read that marks which object each
+        // field points at, the inventory the rail is built from, and the catalog
+        // whose entries name these URLs.
+        invalidateCache('/api/art');
+        invalidateCache('/api/meta');
+        invalidateCache('/api/inventory');
+        invalidateCache('/api/catalog');
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, deleted: key }));
+      });
     },
   };
 }

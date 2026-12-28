@@ -60,7 +60,7 @@ function format(value) {
  * merged document is unchanged, so it would never add the missing `.sig`.
  */
 async function resignCatalog({ dryRun }) {
-  const { bucket, cdnOrigin, endpoint } = r2Config();
+  const { bucket, cdnOrigin, endpoint } = r2Config({ publish: !dryRun });
   const catalogUrl = cdnUrl(cdnOrigin, CATALOG_KEY);
   const key = checkReleaseKey(secretKeyPath(repoRoot));
   if (!key.ok) fail(key.detail);
@@ -121,7 +121,7 @@ export async function publishCatalog(argv = []) {
   const problem = validateCatalog(local);
   if (problem) fail(problem);
 
-  const { bucket, cdnOrigin, endpoint } = r2Config();
+  const { bucket, cdnOrigin, endpoint } = r2Config({ publish: !dryRun });
   const catalogUrl = cdnUrl(cdnOrigin, CATALOG_KEY);
   const key = checkReleaseKey(secretKeyPath(repoRoot));
   if (!key.ok) fail(key.detail);

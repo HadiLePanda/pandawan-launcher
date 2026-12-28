@@ -69,7 +69,7 @@ export async function publishMetadata(argv) {
   if (!gameIdCheck.ok) fail(`--game-id: ${gameIdCheck.error}`);
   const gameId = gameIdCheck.id;
 
-  const { bucket, cdnOrigin, endpoint } = r2Config();
+  const { bucket, cdnOrigin, endpoint } = r2Config({ publish: !dryRun });
   const prefix = `games/${gameId}/${channel}`;
   const manifestUrl = `${cdnOrigin}/${prefix}/manifest.json`;
   const catalogUrl = cdnUrl(cdnOrigin, CATALOG_KEY);

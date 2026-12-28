@@ -42,10 +42,10 @@ import { secretKeyPath } from './lib/updater-key.mjs';
 const CACHE = { 'no-cache': NO_CACHE, immutable: IMMUTABLE };
 
 const args = parseArgs(process.argv.slice(2));
-const dryRun = !args.confirm;
+const dryRun = !args.confirm || Boolean(args['dry-run']);
 const force = Boolean(args.force);
 
-const { bucket, cdnOrigin, endpoint } = r2Config();
+const { bucket, cdnOrigin, endpoint } = r2Config({ publish: !dryRun });
 
 // The key is checked before anything is read or uploaded: a publish without it would
 // leave a game no client can install, and a missing key must cost nothing.

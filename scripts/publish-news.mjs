@@ -86,7 +86,7 @@ export async function publishNews(argv) {
   }
 
   const operation = requested[0];
-  const { bucket, cdnOrigin, endpoint } = r2Config();
+  const { bucket, cdnOrigin, endpoint } = r2Config({ publish: !dryRun });
   const newsUrl = `${cdnOrigin}/${NEWS_KEY}`;
 
   // --create names the id with its own flag because it has no other value to carry

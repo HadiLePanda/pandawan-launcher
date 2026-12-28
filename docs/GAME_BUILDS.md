@@ -171,3 +171,13 @@ reaches players: a client refuses a build older than the newest one it installed
 that channel. Roll back by publishing the older binary again with a **higher build
 number** (a new version directory), so clients move forward onto the old code.
 Do not delete the files of a build until every client has had time to move off it.
+
+## Concurrent publishers
+
+The dashboard, CLI and release workflow share one R2 lock per bucket.
+Use an AWS CLI with conditional PutObject support. A dry run skips the lock.
+If another publisher holds it, wait for that run to finish, then retry.
+
+An empty `_publish.lock` is idle. A killed publisher can leave a nonempty lock.
+Check all dashboard, CLI and CI jobs before deleting a stranded lock in R2.
+Never clear a lock based on its age. Older scripts bypass this protection.

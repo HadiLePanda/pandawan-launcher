@@ -295,68 +295,9 @@ jobs:
           mv bundles/latest.rewritten.json bundles/latest.json
           cat bundles/latest.json
 
-      - name: Merge into the published manifest
-        # A partial run (the dashboard can pick platforms) builds only a subset.
-        # Writing its latest.json wholesale would drop the platforms it did not
-        # build, so the built entries are merged into whatever the bucket already
-        # advertises at this same version. The script comes from the workflow's
-        # own ref (`ci`), so a publish-only rerun of an older release still has
-        # it; the config comes from the tag, so the URL base is the release's own
-        # endpoint.
-        run: |
-          set -euo pipefail
-          node ci/scripts/merge-latest.mjs \
-            bundles/latest.json \
-            --from-config src-tauri/tauri.conf.json
-
-      - name: Upload bundles to R2
+      - name: Publish bundles and both indexes under one lock
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          AWS_ENDPOINT_URL: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-          # aws-cli 2.33.x computes a CRC32 checksum by default, and its recursive
-          # `s3 cp` then aborts with
-          #   "Need to rewind the stream <botocore.httpchecksum.AwsChunkedWrapper ...>,
-          #    but stream is not seekable"
-          # (aws-cli#10026, a regression). `when_required` restores the previous
-          # behaviour. Upload integrity is still covered by the minisign signature
-          # the launcher verifies before installing any bundle.
-          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-        run: |
-          set -euo pipefail
-          # Immutable, long-lived caching for the versioned bundles: their names
-          # include the version, so the bytes at a given URL never change.
-          # --recursive is required: a directory source aborts with "Is a
-          # directory" without it, and --exclude only applies to recursive runs.
-          # assets-compact.json is the build's asset map, not a download.
-          aws s3 cp bundles/ "s3://$R2_BUCKET/launcher/" \
-            --recursive \
-            --endpoint-url "$AWS_ENDPOINT_URL" \
-            --no-progress \
-            --exclude 'latest.json' \
-            --exclude 'assets-compact.json' \
-            --cache-control 'public, max-age=31536000, immutable'
-          # latest.json is the one mutable file, and it must never be cached or
-          # clients keep polling a stale version and miss new releases.
-          aws s3 cp bundles/latest.json "s3://$R2_BUCKET/launcher/latest.json" \
-            --endpoint-url "$AWS_ENDPOINT_URL" \
-            --no-progress \
-            --cache-control 'no-cache, no-store, must-revalidate' \
-            --content-type 'application/json'
-          echo "Published to s3://$R2_BUCKET/launcher/"
-
-      - name: Refresh the website download index
-        # The recursive upload above ships the bundles and latest.json but never
-        # regenerates launcher/downloads.json, which is what the public download
-        # page renders - so without this the page keeps offering the previous
-        # version. --index-only builds and uploads that one file from the
-        # bundles already downloaded above, and touches nothing else.
-        #
-        # Run from ./ci (the workflow's own ref), not the tag checkout, so the
-        # mode exists even when re-publishing an older release.
-        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           R2_BUCKET: ${{ vars.R2_BUCKET }}
           AWS_ENDPOINT_URL: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -367,9 +308,9 @@ jobs:
           # `tauri signer sign` reads these; without them the step fails closed.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # Same aws-cli 2.33.x checksum regression as the upload step above:
+          # Work around the aws-cli 2.33.x checksum regression:
           # without this a cp that streams aborts with "stream is not seekable".
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
         run: |
           set -euo pipefail
-          node ci/scripts/publish-launcher.mjs --index-only --from bundles --confirm
+          node ci/scripts/publish-launcher.mjs --tag "$RELEASE_TAG" --bundles --from bundles --confirm

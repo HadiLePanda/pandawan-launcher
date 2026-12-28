@@ -1,3 +1,4 @@
+import { withPublishLock } from '../../lib/publish-lock.mjs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -237,57 +238,59 @@ export function catalogRoutes({
         return;
       }
 
-      const live = await readLiveCatalog();
-      if (live.status !== 'ok') {
-        // Refused rather than creating a document from scratch: writing a new
-        // catalog because the CDN was unreachable would drop every game the local
-        // file happens not to mention - the outage publish-catalog.mjs refuses to
-        // cause. The messages name the status so the operator knows whether to retry
-        // or to go fix the document.
-        res
-          .writeHead(409)
-          .end(
-            live.status === 'absent'
-              ? 'There is no published catalog to add to yet. Run a catalog publish first.'
-              : `The published catalog could not be read (${live.status}${
-                  live.detail ? `: ${live.detail}` : ''
-                }). Refusing to write a new one from scratch.`
-          );
-        return;
-      }
+      return withPublishLock({ bucket, endpoint }, res, async () => {
+        const live = await readLiveCatalog();
+        if (live.status !== 'ok') {
+          // Refused rather than creating a document from scratch: writing a new
+          // catalog because the CDN was unreachable would drop every game the local
+          // file happens not to mention - the outage publish-catalog.mjs refuses to
+          // cause. The messages name the status so the operator knows whether to retry
+          // or to go fix the document.
+          res
+            .writeHead(409)
+            .end(
+              live.status === 'absent'
+                ? 'There is no published catalog to add to yet. Run a catalog publish first.'
+                : `The published catalog could not be read (${live.status}${
+                    live.detail ? `: ${live.detail}` : ''
+                  }). Refusing to write a new one from scratch.`
+            );
+          return;
+        }
 
-      if (catalogGames(live.catalog).some((entry) => entry?.id === built.entry.id)) {
-        res
-          .writeHead(409)
-          .end(`"${built.entry.id}" is already in the published catalog. Edit it instead.`);
-        return;
-      }
+        if (catalogGames(live.catalog).some((entry) => entry?.id === built.entry.id)) {
+          res
+            .writeHead(409)
+            .end(`"${built.entry.id}" is already in the published catalog. Edit it instead.`);
+          return;
+        }
 
-      // The add goes through the publisher's own merge rule rather than an array
-      // push, so the dashboard cannot produce a document the publisher would have
-      // refused to write.
-      const merged = mergeCatalog(live.catalog, { games: [built.entry] });
-      if (merged.added.length === 0) {
-        res
-          .writeHead(409)
-          .end(`"${built.entry.id}" could not be added: the merge kept the published entry.`);
-        return;
-      }
-      // Stamped by the merge itself when it moved something, so the dashboard does
-      // not have a second opinion about when the document changed.
-      const catalog = merged.catalog;
+        // The add goes through the publisher's own merge rule rather than an array
+        // push, so the dashboard cannot produce a document the publisher would have
+        // refused to write.
+        const merged = mergeCatalog(live.catalog, { games: [built.entry] });
+        if (merged.added.length === 0) {
+          res
+            .writeHead(409)
+            .end(`"${built.entry.id}" could not be added: the merge kept the published entry.`);
+          return;
+        }
+        // Stamped by the merge itself when it moved something, so the dashboard does
+        // not have a second opinion about when the document changed.
+        const catalog = merged.catalog;
 
-      // Both create and delete have already validated this document - delete via the
-      // publisher's validateCatalog, create because the entry passed
-      // catalogEntryFrom - so there is nothing left to check here.
-      const created = await catalogWrite(res, catalog);
-      if (!created) return;
-      invalidateCache('/api/catalog');
-      // The metadata read resolves launcher/catalog.json too (catalog over
-      // manifest), so a create makes every game's metadata stale - not just the
-      // panel that shows the catalog itself.
-      invalidateCache('/api/meta');
-      created.entry = built.entry;
+        // Both create and delete have already validated this document - delete via the
+        // publisher's validateCatalog, create because the entry passed
+        // catalogEntryFrom - so there is nothing left to check here.
+        const created = await catalogWrite(res, catalog);
+        if (!created) return;
+        invalidateCache('/api/catalog');
+        // The metadata read resolves launcher/catalog.json too (catalog over
+        // manifest), so a create makes every game's metadata stale - not just the
+        // panel that shows the catalog itself.
+        invalidateCache('/api/meta');
+        created.entry = built.entry;
+      });
     },
     'POST /api/catalog/delete': async (req, res, url) => {
       const payload = await readJson(req, res);
@@ -306,37 +309,39 @@ export function catalogRoutes({
         return;
       }
 
-      const live = await readLiveCatalog();
-      if (live.status !== 'ok') {
-        res
-          .writeHead(409)
-          .end(
-            live.status === 'absent'
-              ? 'There is no published catalog to delete from.'
-              : `The published catalog could not be read (${live.status}${
-                  live.detail ? `: ${live.detail}` : ''
-                }). Nothing was deleted.`
-          );
-        return;
-      }
+      return withPublishLock({ bucket, endpoint }, res, async () => {
+        const live = await readLiveCatalog();
+        if (live.status !== 'ok') {
+          res
+            .writeHead(409)
+            .end(
+              live.status === 'absent'
+                ? 'There is no published catalog to delete from.'
+                : `The published catalog could not be read (${live.status}${
+                    live.detail ? `: ${live.detail}` : ''
+                  }). Nothing was deleted.`
+            );
+          return;
+        }
 
-      // The rules - not published, not the last entry, still valid afterwards - live
-      // in the tested module, which reuses validateCatalog, so this cannot produce a
-      // document publish-catalog.mjs would refuse to write.
-      const removed = removeCatalogEntry(live.catalog, payload.id);
-      if (!removed.ok) {
-        res.writeHead(400).end(removed.error);
-        return;
-      }
+        // The rules - not published, not the last entry, still valid afterwards - live
+        // in the tested module, which reuses validateCatalog, so this cannot produce a
+        // document publish-catalog.mjs would refuse to write.
+        const removed = removeCatalogEntry(live.catalog, payload.id);
+        if (!removed.ok) {
+          res.writeHead(400).end(removed.error);
+          return;
+        }
 
-      const deleted = await catalogWrite(res, removed.catalog);
-      if (!deleted) return;
-      invalidateCache('/api/catalog');
-      // Same as create: the deleted game's metadata read resolves its catalog entry,
-      // which now no longer exists.
-      invalidateCache('/api/meta');
-      deleted.removed = removed.removed;
-      deleted.remaining = removed.remaining;
+        const deleted = await catalogWrite(res, removed.catalog);
+        if (!deleted) return;
+        invalidateCache('/api/catalog');
+        // Same as create: the deleted game's metadata read resolves its catalog entry,
+        // which now no longer exists.
+        invalidateCache('/api/meta');
+        deleted.removed = removed.removed;
+        deleted.remaining = removed.remaining;
+      });
     },
     'POST /api/catalog': async (req, res, url) => {
       // publish-catalog.mjs merges additively and supports --dry-run, forwarded so

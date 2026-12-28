@@ -59,7 +59,7 @@ if (olderThanDays !== null && (!Number.isInteger(olderThanDays) || olderThanDays
   fail(`--older-than must be a positive number of days (got ${args['older-than']}).`);
 }
 
-const { bucket, endpoint } = r2Config();
+const { bucket, endpoint } = r2Config({ publish: !dryRun });
 const prefix = `games/${gameId}/${channel}`;
 
 console.log(`Game:    ${gameId}`);

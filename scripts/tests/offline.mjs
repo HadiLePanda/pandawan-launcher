@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  writeFileSync,
   writeSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -49,6 +50,33 @@ childProcess.spawnSync = (cmd, args, options) => {
     return { status: 0 };
   }
   if (cmd !== 'aws') throw Error(cmd);
+  if (args[0] === 's3api' && args.includes('_publish.lock')) {
+    const file = path.join(bucket, '_publish.lock');
+    const owner = existsSync(file) ? readFileSync(file, 'utf8') : null;
+    const state = (value) => ({
+      status: 0,
+      stdout: JSON.stringify({
+        ETag: JSON.stringify(value),
+        ContentLength: value.length,
+      }),
+    });
+    if (args[1] === 'head-object') return owner === null ? { status: 1 } : state(owner);
+    if (args[1] !== 'put-object') throw Error(args[1]);
+    const [flag, condition] = args.slice(-2);
+    if (
+      owner === null
+        ? flag !== '--if-none-match' || condition !== '*'
+        : flag !== '--if-match' || condition !== JSON.stringify(owner)
+    ) {
+      return { status: 1, stderr: 'PreconditionFailed' };
+    }
+    mkdirSync(bucket, { recursive: true });
+    const next = args.includes('--body')
+      ? readFileSync(args[args.indexOf('--body') + 1], 'utf8')
+      : '';
+    writeFileSync(file, next);
+    return state(next);
+  }
   if (args[1] === 'list-multipart-uploads') return { status: 0, stdout: '{}' };
   if (args[1] !== 'cp') throw Error(args[1]);
   const [, , source, target] = args;

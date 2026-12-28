@@ -95,9 +95,19 @@ it('publishes two independent builds, retries a failed copy and rejects tampered
       ...extra,
     ]);
   expect(() => game(1, '--exclude', 'Demo.exe')).toThrow(/missing or excluded/);
+  mkdirSync(local('bucket'), { recursive: true });
+  const lock = local('bucket/_publish.lock');
+  writeFileSync(lock, 'other publisher');
+  expect(() => game(1)).toThrow(/Publisher lock held/);
+  expect(() => publish('launcher', ['--tag', 'v1.0.0', '--confirm'])).toThrow(
+    /Publisher lock held/
+  );
   game(1, '--dry-run');
+  expect(read('bucket/_publish.lock')).toBe('other publisher');
   expect(existsSync(local('bucket/games'))).toBe(false);
+  rmSync(lock);
   game(1);
+  expect(read('bucket/_publish.lock')).toBe('');
   const base = 'games/demo/stable/';
   expect(signed(base + '1.0.1/manifest.json').files).toHaveLength(2);
   expect(existsSync(local('bucket/' + base + '1.0.1/skip.txt'))).toBe(false);
@@ -138,6 +148,32 @@ it('repairs a launcher release from page two and preserves the other platform', 
   expect(manifest.platforms['windows-x86_64'].url).toMatch(/launcher\/Demo-setup.exe$/);
   expect(read('bucket/launcher/Demo-setup.exe')).toBe('installer');
   expect(signed('launcher/downloads.json').platforms.windows).toHaveLength(1);
+  const bundles = local('bundles');
+  mkdirSync(bundles);
+  writeFileSync(
+    path.join(bundles, 'latest.json'),
+    JSON.stringify({
+      version: '1.0.0',
+      platforms: {
+        'windows-x86_64': { url: 'https://test.invalid/CI-setup.exe', signature: 'ci' },
+      },
+    })
+  );
+  writeFileSync(path.join(bundles, 'CI-setup.exe'), 'ci');
+  writeFileSync(path.join(bundles, 'assets-compact.json'), 'private');
+  const args = ['--tag', 'v1.0.0', '--bundles', '--from', bundles, '--confirm'];
+  writeFileSync(local('bucket/_publish.lock'), 'other');
+  expect(() => publish('launcher', args)).toThrow(/Publisher lock held/);
+  expect(existsSync(local('bucket/launcher/CI-setup.exe'))).toBe(false);
+  writeFileSync(local('bucket/_publish.lock'), '');
+  publish('launcher', args);
+  expect(read('bucket/launcher/CI-setup.exe')).toBe('ci');
+  expect(existsSync(local('bucket/launcher/assets-compact.json'))).toBe(false);
+  expect(JSON.parse(read('bucket/launcher/latest.json')).platforms['darwin-aarch64'].url).toBe(
+    'mac'
+  );
+  expect(signed('launcher/downloads.json').platforms.windows[0].url).toMatch(/CI-setup.exe$/);
+  expect(read('bucket/_publish.lock')).toBe('');
 }, 30000);
 
 it('reads the Mac executable from binary plists without guessing from the Windows name', () => {

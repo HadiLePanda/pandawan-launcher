@@ -1,3 +1,4 @@
+import { lockPublisher } from './publish-lock.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -74,7 +75,7 @@ export function run(command, args, label, { throwOnFailure = false } = {}) {
  * Resolve R2 connection details from the environment. Reads .env first so a
  * local run needs no exported variables.
  */
-export function r2Config() {
+export function r2Config({ publish = false } = {}) {
   loadDotEnv();
 
   const accountId = requireEnv('R2_ACCOUNT_ID', 'Cloudflare dashboard -> R2 -> Account ID');
@@ -96,12 +97,9 @@ export function r2Config() {
   process.env.AWS_SECRET_ACCESS_KEY = requireEnv('R2_SECRET_ACCESS_KEY', 'R2 -> Manage R2 tokens');
   process.env.AWS_DEFAULT_REGION = 'auto';
 
-  return {
-    accountId,
-    bucket,
-    cdnOrigin,
-    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-  };
+  const endpoint = `https://${accountId}.r2.cloudflarestorage.com`;
+  if (publish) lockPublisher({ bucket, endpoint });
+  return { accountId, bucket, cdnOrigin, endpoint };
 }
 
 /**

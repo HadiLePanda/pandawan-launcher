@@ -10,24 +10,8 @@
  * the deliberate option is safer than making it the default one. `--dry-run` is
  * still accepted so the command reads naturally in the terminal.
  *
- * CI (.github/workflows/release.yml) builds the Windows and macOS bundles and then
- * runs the same upload this script performs. That full run takes ~25 minutes,
- * almost all of it compiling Rust on three platforms. The upload itself is ~30
- * seconds, so when only publishing is broken - bad credentials, a botocore
- * regression, a wrong cache header - there is no reason to spend 25 minutes
- * rediscovering that. This script does the publish half on its own.
- *
- * `--index-only` does a narrower job still: it rebuilds and uploads only
- * launcher/downloads.json - the index the public website reads - from a
- * directory of already-downloaded bundles (`--from <dir>`, normally `bundles`).
- * The release workflow runs it after it has mirrored the bundles, because the
- * step that uploads them never regenerates the website index; without it the
- * offers on the download page fall a version behind on every release. It does
- * not re-upload the bundles and never touches latest.json, which the workflow
- * owns.
- *
- * It reads the already-built, already-signed assets off the draft GitHub release,
- * so it does not need a Mac: this works from a plain Windows machine.
+ * CI uses --bundles --from <dir> with the tag's updater config.
+ * --index-only rebuilds the website index from previously published bundles.
  *
  * Credentials come from the environment or .env (see scripts/lib/r2.mjs):
  *   R2_ACCOUNT_ID, R2_BUCKET, R2_CDN_ORIGIN, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
@@ -40,6 +24,7 @@ import {
   existsSync,
   openSync,
   readdirSync,
+  copyFileSync,
   readFileSync,
   statSync,
   writeFileSync,
@@ -52,6 +37,7 @@ import {
   isInstaller,
   isInstallerSignature,
 } from './lib/downloads-index.mjs';
+import { lockPublisher } from './lib/publish-lock.mjs';
 import { mergeLatest } from './lib/latest-merge.mjs';
 import { indexEntries, indexEntriesIn } from './lib/index-assets.mjs';
 import { checkReleaseKey } from './lib/manifest-sign.mjs';
@@ -83,9 +69,6 @@ const argv = process.argv.slice(2);
 const tagIndex = argv.indexOf('--tag');
 const tag = tagIndex !== -1 ? argv[tagIndex + 1] : null;
 const dryRun = !argv.includes('--confirm') || argv.includes('--dry-run');
-// Index-only mode rebuilds and uploads downloads.json alone, from a directory of
-// already-downloaded bundles. CI runs it because its R2 upload step ships the
-// bundles and latest.json but never regenerates the website index.
 const indexOnly = argv.includes('--index-only');
 const fromIndex = argv.indexOf('--from');
 const fromDir = fromIndex !== -1 ? argv[fromIndex + 1] : null;
@@ -96,6 +79,8 @@ if (!indexOnly && (!tag || !/^v\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(tag))) 
   fail('--tag is required, like --tag v0.1.0');
 }
 
+const bundles = argv.includes('--bundles');
+if (bundles && (indexOnly || !fromDir)) fail('--bundles requires --tag and --from.');
 const staging = indexOnly ? null : createStaging(tag, argv.includes('--keep'));
 
 // The updater manifest plus every artifact and signature a latest.json can point
@@ -179,7 +164,10 @@ function fetchAssets() {
  */
 function publicBase() {
   const config = JSON.parse(
-    readFileSync(path.join(repoRoot, 'src-tauri', 'tauri.conf.json'), 'utf-8')
+    readFileSync(
+      path.join(bundles ? process.cwd() : repoRoot, 'src-tauri', 'tauri.conf.json'),
+      'utf-8'
+    )
   );
   const endpoints = config?.plugins?.updater?.endpoints;
   if (!Array.isArray(endpoints) || endpoints.length !== 1) {
@@ -280,15 +268,6 @@ async function mergedDownloads(base, incoming) {
   return mergeDownloadsIndex(live, incoming);
 }
 
-/**
- * Rebuild and upload the website index, and nothing else.
- *
- * The bundles and latest.json are already in the bucket - CI's recursive upload
- * put them there - and this deliberately touches neither. The version comes from
- * the latest.json in the source directory, which the workflow has just
- * published, so the index can never describe a release other than the one on
- * offer.
- */
 async function publishIndexOnly() {
   if (!fromDir) fail('--index-only needs --from <dir>, like --from bundles');
 
@@ -307,6 +286,8 @@ async function publishIndexOnly() {
     base,
   });
 
+  const target = dryRun ? null : r2Target();
+  if (target) lockPublisher(target);
   const downloads = await mergedDownloads(base, incoming);
 
   if (dryRun) {
@@ -321,7 +302,7 @@ async function publishIndexOnly() {
   const key = checkReleaseKey(KEY_PATH);
   if (!key.ok) fail(key.detail);
 
-  const { bucket, endpoint } = r2Target();
+  const { bucket, endpoint } = target;
   const indexPath = path.join(fromDir, 'downloads.json');
   writeFileSync(indexPath, `${JSON.stringify(downloads, null, 2)}\n`);
   const signed = signAndUploadDocument(indexPath, {
@@ -340,12 +321,21 @@ if (indexOnly) {
   process.exit(0);
 }
 
-const { bucket, endpoint } = r2Config();
+function stageBundles() {
+  const assets = readdirSync(fromDir)
+    .filter((name) => WANTED.some((wanted) => wanted(name)))
+    .map((name) => ({ name }));
+  for (const { name } of assets) copyFileSync(path.join(fromDir, name), path.join(staging, name));
+  return { assets };
+}
+
+const { bucket, endpoint } = bundles ? r2Target() : r2Config();
 
 console.log(`Tag:   ${tag}`);
 console.log(`R2:    s3://${bucket}/${LAUNCHER_PREFIX}/`);
 
-const release = fetchAssets();
+if (!dryRun) lockPublisher({ bucket, endpoint });
+const release = bundles ? stageBundles() : fetchAssets();
 const incoming = rewriteManifestUrls(release);
 if (incoming.version !== tag.slice(1)) fail(`Manifest version does not match ${tag}`);
 const base = publicBase();

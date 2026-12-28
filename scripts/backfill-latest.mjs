@@ -41,7 +41,9 @@ if (!CHANNELS.includes(channel)) {
 }
 const gameId = gameIdCheck.id;
 
-const { bucket, cdnOrigin, endpoint } = r2Config();
+const { bucket, cdnOrigin, endpoint } = r2Config({
+  publish: Boolean(args.confirm && !args['dry-run']),
+});
 const prefix = `games/${gameId}/${channel}`;
 const manifestUrl = `${cdnOrigin}/${prefix}/manifest.json`;
 
