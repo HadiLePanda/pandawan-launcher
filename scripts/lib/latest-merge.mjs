@@ -1,3 +1,5 @@
+import { checkLauncherVersion } from './launcher-version.mjs';
+
 /**
  * Merging two Tauri updater manifests, as a pure decision.
  *
@@ -18,7 +20,8 @@
  *
  * Incoming wins per platform, so a rebuild of a platform replaces its entry.
  */
-export function mergeLatest(existing, incoming) {
+export function mergeLatest(existing, incoming, options) {
+  checkLauncherVersion(existing, incoming?.version, options);
   if (!incoming || typeof incoming.platforms !== 'object' || incoming.platforms === null) {
     throw new Error('incoming latest.json has no platforms object');
   }

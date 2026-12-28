@@ -10,6 +10,7 @@
  * the deliberate option is safer than making it the default one. `--dry-run` is
  * still accepted so the command reads naturally in the terminal.
  *
+ * Add --allow-downgrade only for an intentional rollback. --confirm is still required.
  * CI uses --bundles --from <dir> with the tag's updater config.
  * --index-only rebuilds the website index from previously published bundles.
  *
@@ -38,6 +39,7 @@ import {
   isInstallerSignature,
 } from './lib/downloads-index.mjs';
 import { lockPublisher } from './lib/publish-lock.mjs';
+import { checkLauncherVersion } from './lib/launcher-version.mjs';
 import { mergeLatest } from './lib/latest-merge.mjs';
 import { indexEntries, indexEntriesIn } from './lib/index-assets.mjs';
 import { checkReleaseKey } from './lib/manifest-sign.mjs';
@@ -66,6 +68,7 @@ const KEY_PATH = secretKeyPath(repoRoot);
 const PUBLIC_KEY_PATH = publicKeyPath(repoRoot);
 
 const argv = process.argv.slice(2);
+const versionOptions = { allowDowngrade: argv.includes('--allow-downgrade') };
 const tagIndex = argv.indexOf('--tag');
 const tag = tagIndex !== -1 ? argv[tagIndex + 1] : null;
 const dryRun = !argv.includes('--confirm') || argv.includes('--dry-run');
@@ -252,6 +255,13 @@ function r2Target() {
   return { bucket, endpoint };
 }
 
+async function liveManifest(base) {
+  const response = await fetch(`${base}/latest.json`, { cache: 'no-store' });
+  if (!response.ok && response.status !== 404)
+    fail(`Cannot read live latest.json (HTTP ${response.status})`);
+  return response.ok ? response.json() : null;
+}
+
 async function mergedDownloads(base, incoming) {
   // Fold into the live index rather than replacing it. A CI run builds only the
   // platforms it was asked for - Windows and macOS by default - so writing the
@@ -265,7 +275,7 @@ async function mergedDownloads(base, incoming) {
   });
   if (refusal) fail(refusal);
   const live = liveRead.status === 'signed' ? JSON.parse(liveRead.text) : null;
-  return mergeDownloadsIndex(live, incoming);
+  return mergeDownloadsIndex(live, incoming, versionOptions);
 }
 
 async function publishIndexOnly() {
@@ -288,6 +298,7 @@ async function publishIndexOnly() {
 
   const target = dryRun ? null : r2Target();
   if (target) lockPublisher(target);
+  checkLauncherVersion(await liveManifest(base), manifest.version, versionOptions);
   const downloads = await mergedDownloads(base, incoming);
 
   if (dryRun) {
@@ -339,10 +350,7 @@ const release = bundles ? stageBundles() : fetchAssets();
 const incoming = rewriteManifestUrls(release);
 if (incoming.version !== tag.slice(1)) fail(`Manifest version does not match ${tag}`);
 const base = publicBase();
-const response = await fetch(`${base}/latest.json`, { cache: 'no-store' });
-if (!response.ok && response.status !== 404)
-  fail(`Cannot read live latest.json (HTTP ${response.status})`);
-const manifest = mergeLatest(response.ok ? await response.json() : null, incoming);
+const manifest = mergeLatest(await liveManifest(base), incoming, versionOptions);
 writeFileSync(path.join(staging, 'latest.json'), JSON.stringify(manifest, null, 2));
 const downloads = await mergedDownloads(
   base,

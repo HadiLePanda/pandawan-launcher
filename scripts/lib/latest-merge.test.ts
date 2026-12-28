@@ -40,3 +40,10 @@ describe('mergeLatest', () => {
     expect(() => mergeLatest(null, { version: '0.3.0' })).toThrow();
   });
 });
+
+it('compares numeric versions and prereleases before replacing a manifest', () => {
+  const manifest = (version: string) => ({ version, platforms: {} });
+  expect(() => mergeLatest(manifest('0.10.0'), manifest('0.9.0'))).toThrow(/downgrade/);
+  expect(() => mergeLatest(manifest('1.0.0'), manifest('1.0.0-rc.1'))).toThrow(/downgrade/);
+  expect(() => mergeLatest(manifest('invalid'), manifest('1.0.0'))).toThrow(/Invalid/);
+});

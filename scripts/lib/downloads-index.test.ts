@@ -145,6 +145,12 @@ describe('merging a built index into the live one', () => {
     },
   };
 
+  it('guards the website index even if the updater manifest is missing', () => {
+    const older = build(['App_0.2.0_x64-setup.exe'], '0.2.0');
+    expect(() => mergeDownloadsIndex(live, older)).toThrow(/downgrade/);
+    expect(mergeDownloadsIndex(live, older, { allowDowngrade: true }).version).toBe('0.2.0');
+  });
+
   it('replaces only the platform the new index built, keeping the others', () => {
     // The load-bearing case: a partial build must not erase the other platform's
     // download that another producer put in the bucket.

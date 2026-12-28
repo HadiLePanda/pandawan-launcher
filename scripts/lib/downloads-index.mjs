@@ -1,3 +1,5 @@
+import { checkLauncherVersion } from './launcher-version.mjs';
+
 /**
  * The website's download index (launcher/downloads.json).
  *
@@ -140,7 +142,8 @@ export function buildDownloadsIndex({ version, files, base }) {
  * merged document would otherwise turn an unverifiable entry into a signed one,
  * and the site would have no hash to check the bytes against.
  */
-export function mergeDownloadsIndex(live, incoming) {
+export function mergeDownloadsIndex(live, incoming, options) {
+  checkLauncherVersion(live, incoming?.version, options);
   const platforms = {};
   for (const [id, items] of Object.entries(incoming.platforms)) {
     const next = items.length ? items : (live?.platforms?.[id] ?? []);

@@ -35,6 +35,7 @@ const env = {
 beforeAll(() => {
   for (const file of [
     'scripts/lib',
+    'node_modules/semver',
     'scripts/generate-manifest.py',
     'scripts/publish-game.mjs',
     'scripts/publish-launcher.mjs',
@@ -237,6 +238,19 @@ it('repairs a launcher release from page two and preserves the other platform', 
   );
   expect(signed('launcher/downloads.json').platforms.windows[0].url).toMatch(/CI-setup.exe$/);
   expect(read('bucket/_publish.lock')).toBe('');
+}, 30000);
+
+it('blocks a stale launcher release before any upload unless explicitly overridden', () => {
+  mkdirSync(local('bucket/launcher'), { recursive: true });
+  const latest = local('bucket/launcher/latest.json');
+  writeFileSync(latest, JSON.stringify({ version: '1.1.0', platforms: {} }));
+  const args = ['--tag', 'v1.0.0', '--confirm'];
+  const before = existsSync(local('calls')) ? read('calls') : '';
+  expect(() => publish('launcher', args)).toThrow(/Refusing launcher downgrade/);
+  expect(existsSync(local('calls')) ? read('calls') : '').toBe(before);
+  expect(read('bucket/_publish.lock')).toBe('');
+  publish('launcher', [...args, '--allow-downgrade']);
+  expect(JSON.parse(read('bucket/launcher/latest.json')).version).toBe('1.0.0');
 }, 30000);
 
 it('reads the Mac executable from binary plists without guessing from the Windows name', () => {
