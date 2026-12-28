@@ -20,14 +20,12 @@ pub mod window_behavior;
 #[cfg(test)]
 pub mod test_utils;
 
-use patch::{
-    list_installations, load_installation, record_playtime, save_installation_keeping_playtime,
-    PatchManager,
-};
+use patch::{list_installations, load_installation, record_playtime, PatchManager};
 use path_utils::{assert_path_inside, validate_game_id};
 use types::*;
 
 struct LauncherState {
+    game_operation: Mutex<()>,
     patch_manager: Arc<PatchManager>,
     settings: Arc<Mutex<LauncherSettings>>,
     // Oneshot senders, not child handles: the waiter task owns the process and
@@ -60,6 +58,7 @@ impl LauncherState {
         let settings = load_settings(&app_data_dir).await.unwrap_or_default();
 
         Ok(Self {
+            game_operation: Mutex::new(()),
             patch_manager: Arc::new(PatchManager::new(
                 settings.max_concurrent_downloads,
                 settings.max_download_speed,
@@ -232,10 +231,24 @@ async fn install_game(
     base_url: String,
     on_event: Channel<DownloadEvent>,
 ) -> Result<GameInstallation, LauncherError> {
+    let _operation = state
+        .game_operation
+        .try_lock()
+        .map_err(|_| LauncherError::Other("A game operation is already in progress".into()))?;
     // Slugify the game id before using it as a directory name or filename.
     let slug = validate_game_id(&manifest.game_id)
         .map_err(|e| LauncherError::Validation(e.to_string()))?;
     manifest.game_id = slug;
+    if state
+        .running_games
+        .lock()
+        .await
+        .contains_key(&manifest.game_id)
+    {
+        return Err(LauncherError::Other(
+            "Close the game before updating".into(),
+        ));
+    }
 
     let allowed_root = {
         let settings = state.settings.lock().await;
@@ -279,12 +292,9 @@ async fn install_game(
         manifest.build_number,
     );
 
-    let mut installation = patch_manager
+    let installation = patch_manager
         .patch_game(manifest, install_dir, &app_data_dir, base_url, on_event)
         .await?;
-
-    // The record above was read before the download, not after it.
-    save_installation_keeping_playtime(&app_data_dir, &mut installation)?;
 
     let (game_id, channel, version, build_number) = installed;
     let mut floors = version_floor::load(&app_data_dir);
@@ -368,6 +378,10 @@ async fn launch_game(
     game_id: String,
     game_name: Option<String>,
 ) -> Result<LaunchResult, LauncherError> {
+    let _operation = state
+        .game_operation
+        .try_lock()
+        .map_err(|_| LauncherError::Other("A game operation is already in progress".into()))?;
     let app_data_dir = app
         .path()
         .app_data_dir()
@@ -531,6 +545,10 @@ async fn uninstall_game(
     state: State<'_, LauncherState>,
     game_id: String,
 ) -> Result<(), LauncherError> {
+    let _operation = state
+        .game_operation
+        .try_lock()
+        .map_err(|_| LauncherError::Other("A game operation is already in progress".into()))?;
     let game_id =
         validate_game_id(&game_id).map_err(|e| LauncherError::Validation(e.to_string()))?;
 

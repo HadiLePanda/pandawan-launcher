@@ -15,7 +15,8 @@ use std::sync::Arc;
 use tauri::ipc::Channel;
 use tokio::io::{AsyncReadExt, BufReader};
 use tokio::sync::{Mutex, RwLock};
-use walkdir::WalkDir;
+mod swap;
+use swap::FileSwap;
 
 pub struct PatchManager {
     download_manager: RwLock<DownloadManager>,
@@ -44,10 +45,17 @@ impl PatchManager {
         install_path: &Path,
     ) -> Result<Vec<FileEntry>, PatchError> {
         let mut files_to_update = Vec::new();
+        let mut destinations = HashSet::new();
 
         for file_entry in &manifest.files {
             let file_path = safe_join(install_path, &file_entry.path)?;
 
+            if !destinations.insert(file_path.clone()) {
+                return Err(PatchError::Other(format!(
+                    "Duplicate file {}",
+                    file_entry.path
+                )));
+            }
             if !file_path.exists() {
                 files_to_update.push(file_entry.clone());
                 continue;
@@ -124,12 +132,9 @@ impl PatchManager {
             state.progress = PatchProgress::default();
         }
 
-        // Validate game id before touching disk
+        self.download_manager.read().await.reset_cancel();
         validate_game_id(&manifest.game_id)?;
 
-        // And the manifest itself, for the same reason. An empty file list would
-        // otherwise reach the branch below, report Complete, and leave install_game
-        // writing a record that claims a build with no files is installed.
         manifest
             .validate()
             .map_err(|e| PatchError::Other(format!("invalid manifest: {}", e)))?;
@@ -145,38 +150,16 @@ impl PatchManager {
 
         let files_to_update = self.check_for_updates(&manifest, &install_path).await?;
 
-        // Load the previous installation once: it preserves play history
-        // (installed_at, last_played, total_playtime_seconds) across updates
-        // and provides the previous manifest for orphan cleanup. A corrupt
-        // record is treated as absent but logged so the data loss is visible.
-        let previous_installation = match load_installation(app_data_dir, &manifest.game_id) {
-            Ok(v) => v,
-            Err(e) => {
-                eprintln!(
-                    "warning: failed to load previous installation for '{}': {}",
-                    manifest.game_id, e
-                );
-                None
-            }
-        };
-
-        if files_to_update.is_empty() {
-            let installation =
-                Self::build_installation(&manifest, &install_path, previous_installation.as_ref())?;
-
-            let _ = on_event.send(DownloadEvent::Complete {
-                completed_files: 1,
-                total_files: 1,
-            });
-            return Ok(installation);
-        }
-
-        {
-            let mut state = self.state.lock().await;
-            state.status = PatchState::Downloading;
-            state.progress.total_files = files_to_update.len();
-            state.progress.total_bytes = files_to_update.iter().map(|f| f.size).sum();
-        }
+        let previous = load_installation(app_data_dir, &manifest.game_id)?;
+        let mut installation =
+            Self::build_installation(&manifest, &install_path, previous.as_ref())?;
+        let parent = install_path
+            .parent()
+            .ok_or_else(|| PatchError::PathNotAllowed(install_path.display().to_string()))?;
+        let staging = parent.join(format!("{}.partial files", manifest.game_id));
+        fs::create_dir_all(&staging)?;
+        assert_path_inside(&staging, parent)?;
+        let mut replacements = Vec::new();
 
         let base = reqwest::Url::parse(&base_url)
             .map_err(|e| PatchError::Other(format!("Invalid base URL '{}': {}", base_url, e)))?;
@@ -187,9 +170,19 @@ impl PatchManager {
                 .join(&relative_url)
                 .map_err(|e| PatchError::Other(format!("Invalid file URL '{}': {}", file.url, e)))?
                 .to_string();
-            let dest_path = safe_join(&install_path, &file.path)?;
-            assert_path_inside(&dest_path, &install_path)?;
 
+            // A partial belongs to one target and one expected payload.
+            let key = Sha256::digest(format!("{}:{}", file.hash, file.path).as_bytes());
+            let dest_path = staging.join(format!("{key:x}"));
+            replacements.push((&file.path, dest_path.clone()));
+            if dest_path.is_symlink() {
+                return Err(PatchError::PathNotAllowed(dest_path.display().to_string()));
+            }
+            if dest_path.metadata().is_ok_and(|m| m.len() == file.size)
+                && compute_file_hash(&dest_path).await? == file.hash
+            {
+                continue;
+            }
             download_tasks.push(FileDownloadTask {
                 url,
                 dest_path,
@@ -200,39 +193,38 @@ impl PatchManager {
 
         {
             let mut state = self.state.lock().await;
-            state.progress.total_files = files_to_update.len();
-            state.progress.total_bytes = files_to_update.iter().map(|f| f.size).sum();
-            state.progress.completed_files = 0;
-            state.progress.downloaded_bytes = 0;
+            state.status = PatchState::Downloading;
+            state.progress.total_files = download_tasks.len();
+            state.progress.total_bytes = download_tasks.iter().map(|f| f.size).sum();
         }
-
-        {
-            let dm = self.download_manager.read().await;
-            dm.reset_cancel();
-            dm.download_files(download_tasks, on_event.clone()).await?;
+        let total_files = download_tasks.len();
+        let dm = self.download_manager.read().await;
+        dm.download_files(download_tasks, on_event.clone()).await?;
+        let mut state = self.state.lock().await;
+        if dm.is_cancelled() {
+            return Err(DownloadError::Cancelled.into());
         }
-
-        {
-            let mut state = self.state.lock().await;
-            state.progress.completed_files = state.progress.total_files;
-            state.progress.downloaded_bytes = state.progress.total_bytes;
-        }
-
-        // Clean up orphaned files from the previous manifest only
-        let previous_files: Option<HashSet<String>> = previous_installation
+        state.status = PatchState::Installing;
+        // No await between the first rename and the record write.
+        let mut swap = FileSwap::new(&install_path)?;
+        let previous_files = previous
             .as_ref()
-            .map(|inst| inst.installed_files.keys().cloned().collect());
-        self.cleanup_orphaned_files(&manifest, &install_path, previous_files.as_ref())
-            .await?;
-
-        let installation =
-            Self::build_installation(&manifest, &install_path, previous_installation.as_ref())?;
-
-        {
-            let mut state = self.state.lock().await;
-            state.status = PatchState::Complete;
+            .filter(|old| old.install_path == install_path)
+            .map(|old| old.installed_files.keys().cloned().collect());
+        Self::cleanup_orphaned_files(&manifest, &install_path, previous_files.as_ref(), &mut swap)?;
+        for (relative, staged) in replacements {
+            swap.replace(&install_path, relative, Some(&staged))?;
         }
-
+        save_installation_keeping_playtime(app_data_dir, &mut installation)?;
+        swap.commit();
+        let _ = fs::remove_dir(staging);
+        state.progress.completed_files = total_files;
+        state.progress.downloaded_bytes = state.progress.total_bytes;
+        state.status = PatchState::Complete;
+        let _ = on_event.send(DownloadEvent::Complete {
+            completed_files: total_files,
+            total_files,
+        });
         Ok(installation)
     }
 
@@ -295,11 +287,11 @@ impl PatchManager {
 
     /// Remove files from the previous manifest that are no longer in the new manifest.
     /// If no previous manifest is provided, cleanup is skipped to avoid deleting user files.
-    async fn cleanup_orphaned_files(
-        &self,
+    fn cleanup_orphaned_files(
         manifest: &GameManifest,
         install_path: &Path,
         previous_files: Option<&HashSet<String>>,
+        swap: &mut FileSwap,
     ) -> Result<(), PatchError> {
         let Some(previous_files) = previous_files else {
             return Ok(());
@@ -316,31 +308,9 @@ impl PatchManager {
             if manifest_paths.contains(&normalized_path) {
                 continue;
             }
-            let file_path = safe_join(install_path, &normalized_path)?;
-            assert_path_inside(&file_path, install_path)?;
-            if file_path.exists() {
-                let _ = fs::remove_file(&file_path);
-            }
+            swap.replace(install_path, &normalized_path, None)?;
         }
-
-        self.remove_empty_dirs(install_path);
-
         Ok(())
-    }
-
-    fn remove_empty_dirs(&self, path: &Path) {
-        for entry in WalkDir::new(path)
-            .contents_first(true)
-            .into_iter()
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_type().is_dir())
-        {
-            if let Ok(entries) = fs::read_dir(entry.path()) {
-                if entries.count() == 0 {
-                    let _ = fs::remove_dir(entry.path());
-                }
-            }
-        }
     }
 
     pub async fn cancel(&self) {
@@ -1163,8 +1133,8 @@ mod tests {
     // Orphan Cleanup Tests
     // =========================================================================
 
-    #[tokio::test]
-    async fn test_cleanup_orphaned_files_removes_obsolete_previous_files() {
+    #[test]
+    fn test_cleanup_orphaned_files_removes_obsolete_previous_files() {
         let temp_dir = tempfile::tempdir().unwrap();
         let install_path = temp_dir.path().join("install");
         fs::create_dir_all(&install_path).unwrap();
@@ -1198,18 +1168,22 @@ mod tests {
             size_bytes: None,
         };
 
-        let manager = PatchManager::new(4, None).expect("the HTTP client builds");
-        manager
-            .cleanup_orphaned_files(&manifest, &install_path, Some(&previous_files))
-            .await
-            .unwrap();
+        let mut swap = FileSwap::new(&install_path).unwrap();
+        PatchManager::cleanup_orphaned_files(
+            &manifest,
+            &install_path,
+            Some(&previous_files),
+            &mut swap,
+        )
+        .unwrap();
+        swap.commit();
 
         assert!(!install_path.join("old.dat").exists());
         assert!(install_path.join("keep.dat").exists());
     }
 
-    #[tokio::test]
-    async fn test_cleanup_orphaned_files_preserves_user_files_when_no_previous_manifest() {
+    #[test]
+    fn test_cleanup_orphaned_files_preserves_user_files_when_no_previous_manifest() {
         let temp_dir = tempfile::tempdir().unwrap();
         let install_path = temp_dir.path().join("install");
         let saves_dir = install_path.join("saves");
@@ -1218,17 +1192,15 @@ mod tests {
 
         let manifest = create_test_manifest();
 
-        let manager = PatchManager::new(4, None).expect("the HTTP client builds");
-        manager
-            .cleanup_orphaned_files(&manifest, &install_path, None)
-            .await
-            .unwrap();
+        let mut swap = FileSwap::new(&install_path).unwrap();
+        PatchManager::cleanup_orphaned_files(&manifest, &install_path, None, &mut swap).unwrap();
+        swap.commit();
 
         assert!(saves_dir.join("save.sav").exists());
     }
 
-    #[tokio::test]
-    async fn test_cleanup_orphaned_files_normalizes_backslash_paths() {
+    #[test]
+    fn test_cleanup_orphaned_files_normalizes_backslash_paths() {
         let temp_dir = tempfile::tempdir().unwrap();
         let install_path = temp_dir.path().join("install");
         let data_dir = install_path.join("data");
@@ -1261,11 +1233,15 @@ mod tests {
             size_bytes: None,
         };
 
-        let manager = PatchManager::new(4, None).expect("the HTTP client builds");
-        manager
-            .cleanup_orphaned_files(&manifest, &install_path, Some(&previous_files))
-            .await
-            .unwrap();
+        let mut swap = FileSwap::new(&install_path).unwrap();
+        PatchManager::cleanup_orphaned_files(
+            &manifest,
+            &install_path,
+            Some(&previous_files),
+            &mut swap,
+        )
+        .unwrap();
+        swap.commit();
 
         assert!(data_dir.join("config.json").exists());
     }
@@ -1310,8 +1286,8 @@ mod tests {
         assert!(result.is_err());
     }
 
-    #[tokio::test]
-    async fn test_cleanup_orphaned_files_rejects_traversal_previous_files() {
+    #[test]
+    fn test_cleanup_orphaned_files_rejects_traversal_previous_files() {
         let temp_dir = tempfile::tempdir().unwrap();
         let install_path = temp_dir.path().join("install");
         fs::create_dir_all(&install_path).unwrap();
@@ -1321,10 +1297,13 @@ mod tests {
 
         let manifest = create_test_manifest();
 
-        let manager = PatchManager::new(4, None).expect("the HTTP client builds");
-        let result = manager
-            .cleanup_orphaned_files(&manifest, &install_path, Some(&previous_files))
-            .await;
+        let mut swap = FileSwap::new(&install_path).unwrap();
+        let result = PatchManager::cleanup_orphaned_files(
+            &manifest,
+            &install_path,
+            Some(&previous_files),
+            &mut swap,
+        );
         assert!(result.is_err());
     }
 

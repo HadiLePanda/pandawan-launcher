@@ -339,7 +339,7 @@ impl DownloadManager {
                 let _permit = permit;
 
                 if cancel.load(Ordering::Relaxed) {
-                    return Ok(());
+                    return Err(DownloadError::Cancelled);
                 }
 
                 task_stats.set_file_index(index);
@@ -398,10 +398,6 @@ impl DownloadManager {
             return Err(e);
         }
 
-        let _ = on_event.send(DownloadEvent::Complete {
-            completed_files: stats.completed(),
-            total_files: stats.total_files(),
-        });
         Ok(())
     }
 

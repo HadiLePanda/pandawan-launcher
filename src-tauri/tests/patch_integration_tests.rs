@@ -734,15 +734,15 @@ async fn test_patch_preserves_metadata_when_up_to_date() {
 
 /// The post-download path of `patch_game` must also preserve play history.
 #[tokio::test]
-async fn test_patch_preserves_metadata_across_update_download() {
+async fn failed_updates_preserve_the_previous_build_and_allow_retry() {
     use pandawan_launcher_lib::patch::PatchManager;
-    use pandawan_launcher_lib::types::DownloadEvent;
     use tauri::ipc::Channel;
 
     let mut server = mockito::Server::new_async().await;
     let body_v2 = b"game exe v2 content";
     let mock = server
         .mock("GET", "/files/game.exe")
+        .expect(2)
         .with_status(200)
         .with_header("content-type", "application/octet-stream")
         .with_body(body_v2.as_slice())
@@ -807,12 +807,48 @@ async fn test_patch_preserves_metadata_across_update_download() {
     };
 
     let manager = PatchManager::new(4, None).expect("the HTTP client builds");
-    let channel: Channel<DownloadEvent> = Channel::new(|_| Ok(()));
-    let updated = manager
-        .patch_game(manifest, install_dir, &app_data_dir, server.url(), channel)
-        .await
-        .unwrap();
+    let exe = install_dir.join("game.exe");
+    let previous_record = app_data_dir.join("installations/meta-game.json");
+    let record = fs::read(&previous_record).unwrap();
+    let url = server.url();
+    let run = |target| {
+        manager.patch_game(
+            target,
+            install_dir.clone(),
+            &app_data_dir,
+            url.clone(),
+            Channel::new(|_| Ok(())),
+        )
+    };
 
+    let mut missing = manifest.clone();
+    missing.files[0].url = "missing".into();
+    let _missing = server
+        .mock("GET", "/missing")
+        .with_status(404)
+        .create_async()
+        .await;
+    assert!(run(missing).await.is_err());
+    assert_eq!(fs::read(&exe).unwrap(), b"game exe v1");
+    assert_eq!(fs::read(&previous_record).unwrap(), record);
+
+    // Block the atomic record write after the new executable lands.
+    let blocker = previous_record.with_extension("json.tmp");
+    fs::create_dir(&blocker).unwrap();
+    assert!(run(manifest.clone()).await.is_err());
+    assert_eq!(fs::read(&exe).unwrap(), b"game exe v1");
+    assert_eq!(fs::read(&previous_record).unwrap(), record);
+    fs::remove_dir(blocker).unwrap();
+
+    let updated = run(manifest).await.unwrap();
+    assert_eq!(fs::read(&exe).unwrap(), body_v2);
+    assert_eq!(
+        load_installation(&app_data_dir, "meta-game")
+            .unwrap()
+            .unwrap()
+            .installed_build,
+        101
+    );
     assert_eq!(updated.installed_version, "1.1.0");
     assert_eq!(updated.installed_files.get("game.exe").unwrap(), &hash_v2);
     // Play history must survive the update
