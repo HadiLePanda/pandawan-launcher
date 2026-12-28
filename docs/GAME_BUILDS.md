@@ -159,7 +159,10 @@ Each version has its own files, so pruning an old version cannot break a newer o
 The launcher downloads changed files into a sibling folder. A retry can reuse
 verified files or resume a partial download. The launcher keeps backups during
 the file swap and restores them if the swap or installation record write fails.
-This does not cover a power loss during the swap.
+Before the first move, the launcher saves a recovery journal in app data.
+After an interruption, startup restores the previous files and installation
+record. If recovery fails, launch and update retry it before proceeding.
+Keep the journal and the game's `.rollback-*` folder until recovery succeeds.
 
 ## Rollback
 

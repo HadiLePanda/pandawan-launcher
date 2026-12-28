@@ -19,6 +19,7 @@ mod partials;
 pub(crate) use partials::discard as discard_partials;
 mod swap;
 use swap::FileSwap;
+pub(crate) use swap::{recover, recover_pending};
 
 pub struct PatchManager {
     download_manager: RwLock<DownloadManager>,
@@ -150,6 +151,7 @@ impl PatchManager {
 
         fs::create_dir_all(&install_path)?;
 
+        recover(app_data_dir, &install_path, &manifest.game_id)?;
         let files_to_update = self.check_for_updates(&manifest, &install_path).await?;
 
         let previous = load_installation(app_data_dir, &manifest.game_id)?;
@@ -242,12 +244,13 @@ impl PatchManager {
             .as_ref()
             .filter(|old| old.install_path == install_path)
             .map(|old| old.installed_files.keys().cloned().collect());
-        Self::cleanup_orphaned_files(&manifest, &install_path, previous_files.as_ref(), &mut swap)?;
+        Self::cleanup_orphaned_files(&manifest, previous_files.as_ref(), &mut swap)?;
         for (relative, staged) in replacements {
-            swap.replace(&install_path, relative, Some(&staged))?;
+            swap.replace(relative, Some(&staged))?;
         }
+        swap.apply(app_data_dir, &manifest.game_id, previous)?;
         save_installation_keeping_playtime(app_data_dir, &mut installation)?;
-        swap.commit();
+        swap.commit()?;
         let _ = fs::remove_dir(staging);
         state.progress.completed_files = total_files;
         state.progress.downloaded_bytes = state.progress.total_bytes;
@@ -320,7 +323,6 @@ impl PatchManager {
     /// If no previous manifest is provided, cleanup is skipped to avoid deleting user files.
     fn cleanup_orphaned_files(
         manifest: &GameManifest,
-        install_path: &Path,
         previous_files: Option<&HashSet<String>>,
         swap: &mut FileSwap,
     ) -> Result<(), PatchError> {
@@ -339,7 +341,7 @@ impl PatchManager {
             if manifest_paths.contains(&normalized_path) {
                 continue;
             }
-            swap.replace(install_path, &normalized_path, None)?;
+            swap.replace(&normalized_path, None)?;
         }
         Ok(())
     }
@@ -502,13 +504,7 @@ pub fn save_installation(
     let file_path = installs_dir.join(format!("{}.json", installation.game_id));
     let json = serde_json::to_string_pretty(installation)?;
 
-    // Written to a sibling and renamed into place. install_game and
-    // record_playtime both write this file, so a crash or a full disk mid-write
-    // would otherwise leave unparseable JSON and the game reads as uninstalled.
-    let tmp_path = file_path.with_extension("json.tmp");
-    fs::write(&tmp_path, json)?;
-    fs::rename(&tmp_path, &file_path)?;
-
+    swap::write_atomic(&file_path, json.as_bytes())?;
     Ok(())
 }
 
@@ -1200,14 +1196,9 @@ mod tests {
         };
 
         let mut swap = FileSwap::new(&install_path).unwrap();
-        PatchManager::cleanup_orphaned_files(
-            &manifest,
-            &install_path,
-            Some(&previous_files),
-            &mut swap,
-        )
-        .unwrap();
-        swap.commit();
+        PatchManager::cleanup_orphaned_files(&manifest, Some(&previous_files), &mut swap).unwrap();
+        swap.apply(temp_dir.path(), "test-game", None).unwrap();
+        swap.commit().unwrap();
 
         assert!(!install_path.join("old.dat").exists());
         assert!(install_path.join("keep.dat").exists());
@@ -1224,8 +1215,9 @@ mod tests {
         let manifest = create_test_manifest();
 
         let mut swap = FileSwap::new(&install_path).unwrap();
-        PatchManager::cleanup_orphaned_files(&manifest, &install_path, None, &mut swap).unwrap();
-        swap.commit();
+        PatchManager::cleanup_orphaned_files(&manifest, None, &mut swap).unwrap();
+        swap.apply(temp_dir.path(), "test-game", None).unwrap();
+        swap.commit().unwrap();
 
         assert!(saves_dir.join("save.sav").exists());
     }
@@ -1265,14 +1257,9 @@ mod tests {
         };
 
         let mut swap = FileSwap::new(&install_path).unwrap();
-        PatchManager::cleanup_orphaned_files(
-            &manifest,
-            &install_path,
-            Some(&previous_files),
-            &mut swap,
-        )
-        .unwrap();
-        swap.commit();
+        PatchManager::cleanup_orphaned_files(&manifest, Some(&previous_files), &mut swap).unwrap();
+        swap.apply(temp_dir.path(), "test-game", None).unwrap();
+        swap.commit().unwrap();
 
         assert!(data_dir.join("config.json").exists());
     }
@@ -1329,18 +1316,83 @@ mod tests {
         let manifest = create_test_manifest();
 
         let mut swap = FileSwap::new(&install_path).unwrap();
-        let result = PatchManager::cleanup_orphaned_files(
-            &manifest,
-            &install_path,
-            Some(&previous_files),
-            &mut swap,
-        );
+        let result =
+            PatchManager::cleanup_orphaned_files(&manifest, Some(&previous_files), &mut swap);
         assert!(result.is_err());
     }
 
     // =========================================================================
     // Helper Functions for Tests
     // =========================================================================
+
+    #[test]
+    fn restart_restores_interrupted_swap_and_record() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let root = data.join("test-game");
+        fs::create_dir(&root).unwrap();
+        let mut old = create_test_installation();
+        old.install_path = root.clone();
+        old.total_playtime_seconds = 42;
+        save_installation(data, &old).unwrap();
+        fs::write(root.join("game.exe"), "old").unwrap();
+        fs::write(root.join("obsolete"), "original").unwrap();
+        let mut swap = FileSwap::new(&root).unwrap();
+        swap.replace("obsolete", None).unwrap();
+        for name in ["game.exe", "added"] {
+            let source = data.join(name);
+            fs::write(&source, "new").unwrap();
+            swap.replace(name, Some(&source)).unwrap();
+        }
+        swap.apply(data, "test-game", Some(old)).unwrap();
+        std::mem::forget(swap); // Simulate process death without running Drop.
+        let mut new = create_test_installation();
+        new.installed_build = 2;
+        save_installation(data, &new).unwrap();
+        assert_eq!(fs::read(root.join("game.exe")).unwrap(), b"new");
+        // Interrupt recovery after it removes the new file.
+        fs::remove_file(root.join("added")).unwrap();
+        for _ in 0..2 {
+            recover_pending(data, data).unwrap();
+            let record = load_installation(data, "test-game").unwrap().unwrap();
+            assert_eq!(
+                (record.installed_build, record.total_playtime_seconds),
+                (1, 42)
+            );
+            assert_eq!(fs::read(root.join("game.exe")).unwrap(), b"old");
+            assert_eq!(fs::read(root.join("obsolete")).unwrap(), b"original");
+            assert!(!root.join("added").exists());
+            assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
+        }
+    }
+
+    #[test]
+    fn restart_only_removes_uncommitted_installs() {
+        for commit in [false, true] {
+            let temp = tempfile::tempdir().unwrap();
+            let data = temp.path();
+            let root = data.join("test-game");
+            fs::create_dir(&root).unwrap();
+            let source = data.join("staged");
+            fs::write(&source, "new").unwrap();
+            let mut swap = FileSwap::new(&root).unwrap();
+            swap.replace("game.exe", Some(&source)).unwrap();
+            swap.apply(data, "test-game", None).unwrap();
+            save_installation(data, &create_test_installation()).unwrap();
+            if commit {
+                swap.commit().unwrap();
+            } else {
+                std::mem::forget(swap);
+                assert!(recover(data, data, "test-game").is_err());
+            }
+            recover_pending(data, data).unwrap();
+            assert_eq!(root.join("game.exe").exists(), commit);
+            assert_eq!(
+                load_installation(data, "test-game").unwrap().is_some(),
+                commit
+            );
+        }
+    }
 
     fn create_test_installation() -> GameInstallation {
         let mut installed_files = HashMap::new();

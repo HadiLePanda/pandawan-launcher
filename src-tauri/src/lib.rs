@@ -57,6 +57,7 @@ impl LauncherState {
 
         let settings = load_settings(&app_data_dir).await.unwrap_or_default();
 
+        patch::recover_pending(&app_data_dir, &games_root(&settings))?;
         Ok(Self {
             game_operation: Mutex::new(()),
             patch_manager: Arc::new(PatchManager::new(
@@ -387,6 +388,11 @@ async fn launch_game(
         .app_data_dir()
         .map_err(|e| LauncherError::Io(e.to_string()))?;
 
+    let allowed_root = {
+        let settings = state.settings.lock().await;
+        games_root(&settings)
+    };
+    patch::recover(&app_data_dir, &allowed_root.join(&game_id), &game_id)?;
     let installation = match load_installation(&app_data_dir, &game_id)? {
         Some(inst) => inst,
         None => return Err(LauncherError::NotInstalled),
@@ -396,10 +402,6 @@ async fn launch_game(
     // own: a tampered or stale record could point anywhere and the assertions
     // below would only be comparing a path against itself. Check it against the
     // configured games root first.
-    let allowed_root = {
-        let settings = state.settings.lock().await;
-        games_root(&settings)
-    };
     assert_path_inside_root(&installation.install_path, &allowed_root)?;
 
     let exe_path = installation.install_path.join(&installation.executable);
@@ -572,6 +574,7 @@ async fn uninstall_game(
         games_root(&settings)
     };
 
+    patch::recover(&app_data_dir, &allowed_root.join(&game_id), &game_id)?;
     if let Some(installation) = load_installation(&app_data_dir, &game_id)? {
         // Safety check: refuse to delete paths outside the configured games root
         assert_path_inside_root(&installation.install_path, &allowed_root)?;

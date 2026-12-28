@@ -50,6 +50,9 @@ specta-typescript = "=0.0.12"
 minisign-verify = "0.2"
 base64 = "0.22"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
 [dev-dependencies]
 mockito = "1"
 
