@@ -41,20 +41,19 @@ pub fn key(game_id: &str, channel: &str) -> String {
     format!("{game_id}/{channel}")
 }
 
-/// Read the floors. A missing file is empty. A corrupt one is also empty:
-/// losing the floor costs the protection until the next install, and refusing
-/// every install over a damaged sidecar would be worse.
-pub fn load(app_data_dir: &Path) -> VersionFloors {
-    std::fs::read_to_string(app_data_dir.join(FLOOR_FILE))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+pub fn load(app_data_dir: &Path) -> Result<VersionFloors, LauncherError> {
+    match std::fs::read(app_data_dir.join(FLOOR_FILE)) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|err| LauncherError::Io(format!("Cannot read {FLOOR_FILE}: {err}"))),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(VersionFloors::default()),
+        Err(err) => Err(err.into()),
+    }
 }
 
 pub fn save(app_data_dir: &Path, floors: &VersionFloors) -> Result<(), LauncherError> {
     let text = serde_json::to_string_pretty(floors)
         .map_err(|e| LauncherError::Io(format!("could not encode the version floor: {e}")))?;
-    std::fs::write(app_data_dir.join(FLOOR_FILE), text)?;
+    crate::persistence::write_atomic(&app_data_dir.join(FLOOR_FILE), text.as_bytes())?;
     Ok(())
 }
 
@@ -156,14 +155,33 @@ mod tests {
         let floors = floors_with(&[("panda-quest", "stable", "1.4.0", 140)]);
 
         save(dir.path(), &floors).expect("saved");
-        assert_eq!(load(dir.path()), floors);
+        assert_eq!(load(dir.path()).unwrap(), floors);
     }
 
     #[test]
-    fn an_unreadable_file_reads_as_empty() {
-        let dir = tempfile::tempdir().expect("temp dir");
-        std::fs::write(dir.path().join(FLOOR_FILE), "{ not json").expect("written");
+    fn only_a_missing_file_starts_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(load(dir.path()).unwrap(), VersionFloors::default());
+        std::fs::write(dir.path().join(FLOOR_FILE), "{ not json").unwrap();
+        assert!(load(dir.path()).is_err());
+    }
 
-        assert_eq!(load(dir.path()), VersionFloors::default());
+    #[test]
+    fn failed_replacement_preserves_all_channel_floors() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = floors_with(&[
+            ("demo", "stable", "1.0.0", 100),
+            ("demo", "alpha", "1.1.0", 120),
+        ]);
+        save(dir.path(), &original).unwrap();
+        let mut next = original.clone();
+        record(&mut next, "demo", "stable", "1.0.1", 110);
+        let blocker = dir.path().join("version-floors.json.tmp");
+        std::fs::create_dir(&blocker).unwrap();
+        assert!(save(dir.path(), &next).is_err());
+        assert_eq!(load(dir.path()).unwrap(), original);
+        std::fs::remove_dir(blocker).unwrap();
+        save(dir.path(), &next).unwrap();
+        assert_eq!(load(dir.path()).unwrap(), next);
     }
 }

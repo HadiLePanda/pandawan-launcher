@@ -283,7 +283,7 @@ async fn install_game(
     // that it is the newest one the bucket ever held: an R2 writer can replay an
     // old version's genuine pair. A build older than one already installed on
     // this channel is refused, whatever the bucket says.
-    let floors = version_floor::load(&app_data_dir);
+    let mut floors = version_floor::load(&app_data_dir)?;
     if version_floor::refuses(
         &floors,
         &manifest.game_id,
@@ -315,7 +315,6 @@ async fn install_game(
         .await?;
 
     let (game_id, channel, version, build_number) = installed;
-    let mut floors = version_floor::load(&app_data_dir);
     if version_floor::record(&mut floors, &game_id, &channel, &version, build_number) {
         if let Err(err) = version_floor::save(&app_data_dir, &floors) {
             // The install already succeeded; a missing floor only weakens the
