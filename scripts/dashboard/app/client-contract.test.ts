@@ -1,3 +1,4 @@
+import { createRoutes } from '../server/routes.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,13 @@ import path from 'node:path';
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const server = readFileSync(path.join(here, '..', '..', 'dashboard.mjs'), 'utf8');
+const serverDir = path.join(here, '..', 'server');
+const server = [
+  readFileSync(path.join(here, '..', '..', 'dashboard.mjs'), 'utf8'),
+  ...readdirSync(serverDir)
+    .filter((name) => name.endsWith('.mjs'))
+    .map((name) => readFileSync(path.join(serverDir, name), 'utf8')),
+].join('\n');
 const clientDir = path.join(here, 'src');
 
 /** Every .ts/.tsx under src/, concatenated. */
@@ -64,7 +71,12 @@ describe('the server/client endpoint contract', () => {
     const called = [...new Set([...client.matchAll(/'(\/api\/[a-z/-]*)'/g)].map((m) => m[1]))];
     expect(called.length).toBeGreaterThan(0);
 
-    const missing = called.filter((endpoint) => !server.includes(`'${endpoint}'`));
+    const registered = new Set(
+      Object.keys(createRoutes({ cdnOrigin: 'https://test.invalid' })).map(
+        (key) => key.split(' ')[1]
+      )
+    );
+    const missing = called.filter((endpoint) => !registered.has(endpoint));
 
     expect(
       missing,
