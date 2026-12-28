@@ -23,7 +23,8 @@ import { checkReleaseKey } from './lib/manifest-sign.mjs';
 import { signAndUploadDocument } from './lib/signed-upload.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { nextPins } from './lib/game-pins.mjs';
-import { fetchSignedDocument } from './lib/signed-document.mjs';
+import { checkPinnedBuilds, manifestPlatforms } from './lib/game-manifests.mjs';
+import { readSignedJson, fetchSignedDocument } from './lib/signed-document.mjs';
 import { publicKeyPath, secretKeyPath } from './lib/updater-key.mjs';
 
 const args = parseArgs(process.argv.slice(2));
@@ -44,24 +45,10 @@ const gameId = gameIdCheck.id;
 const dryRun = !args.confirm || Boolean(args['dry-run']);
 const { bucket, cdnOrigin, endpoint } = r2Config({ publish: !dryRun });
 const prefix = `games/${gameId}/${channel}`;
-const manifestUrl = `${cdnOrigin}/${prefix}/manifest.json`;
-
-console.log(`Reading ${manifestUrl}`);
-
 const publicKey = publicKeyPath(repoRoot);
-const source = await fetchSignedDocument(manifestUrl, publicKey);
-if (source.status !== 'signed')
-  fail(source.message ?? 'Backfill requires a signed channel manifest.');
-const manifest = JSON.parse(source.text);
-const build = manifest.build_number;
-
-// A flat manifest is a single-platform publish. Windows is the only platform ever
-// published that way, and claiming otherwise would advertise a macOS build that
-// does not exist.
-const platforms =
-  manifest.platforms && Object.keys(manifest.platforms).length > 0
-    ? Object.keys(manifest.platforms)
-    : ['windows'];
+const read = (key) => readSignedJson(`${cdnOrigin}/${key}`, publicKey);
+const manifest = await read(prefix + '/manifest.json');
+const platforms = manifestPlatforms(manifest, gameId, channel);
 
 const current = await fetchSignedDocument(
   `${cdnOrigin}/${prefix}/latest.json`,
@@ -71,7 +58,7 @@ const current = await fetchSignedDocument(
 if (current.status === 'error') fail(current.message);
 const latest = nextPins(current.status === 'signed' ? JSON.parse(current.text) : {}, platforms, {
   version: manifest.version,
-  build,
+  build: manifest.build_number,
 });
 // Only migrate an unsigned index if the signed source accounts for every pin.
 if (
@@ -81,19 +68,14 @@ if (
   fail('Cannot verify every existing platform pin. Refusing to overwrite latest.json.');
 }
 
-console.log(`\n${JSON.stringify(latest, null, 2)}`);
-
-if (Boolean(args['dry-run'])) {
-  console.log('\nDry run. Nothing was uploaded.');
-  process.exit(0);
+try {
+  await checkPinnedBuilds({ id: gameId, channel, pins: latest, origin: cdnOrigin, read });
+} catch (err) {
+  fail(`Cannot backfill ${prefix}: ${err.message}`);
 }
-
-// --dry-run is honoured above so a stale copy of the old invocation still lands
-// on the safe path. The default is already dry, so the flag only matters as
-// proof the operator meant it.
-if (!Boolean(args.confirm)) {
-  console.log('\nDry run. Nothing was uploaded.');
-  console.log(`Re-run with --confirm to write ${prefix}/latest.json`);
+console.log(JSON.stringify(latest, null, 2));
+if (dryRun) {
+  console.log('Dry run. Nothing was uploaded.');
   process.exit(0);
 }
 

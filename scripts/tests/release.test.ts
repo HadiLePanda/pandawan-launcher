@@ -38,6 +38,7 @@ beforeAll(() => {
     'node_modules/semver',
     'scripts/generate-manifest.py',
     'scripts/publish-game.mjs',
+    'scripts/backfill-latest.mjs',
     'scripts/publish-launcher.mjs',
     'src-tauri/tauri.conf.json',
   ]) {
@@ -192,6 +193,29 @@ it('publishes two independent builds, retries a failed copy and rejects tampered
   expect(read('bucket/' + base + '1.0.3/data.bin')).toBe('unchanged');
   expect(signed(base + 'latest.json').windows.build).toBe(3);
   const calls = read('calls');
+  const backfill = () =>
+    execFileSync(
+      process.execPath,
+      [
+        '--import',
+        new URL('./offline.mjs', import.meta.url).href,
+        'scripts/backfill-latest.mjs',
+        '--game-id',
+        'demo',
+        '--channel',
+        'stable',
+        '--confirm',
+      ],
+      { cwd: root, env, stdio: 'pipe' }
+    );
+  const versioned = local('bucket/' + base + '1.0.3/manifest.json');
+  const saved = readFileSync(versioned);
+  rmSync(versioned);
+  expect(backfill).toThrow(/Cannot backfill.*missing/);
+  writeFileSync(versioned, '{}');
+  expect(backfill).toThrow(/Cannot backfill.*does not match/);
+  writeFileSync(versioned, saved);
+  expect(read('calls')).toBe(calls);
   writeFileSync(local('bucket/' + base + 'latest.json'), '{}');
   expect(() => game(4)).toThrow(/does not match/);
   expect(read('calls')).toBe(calls);
