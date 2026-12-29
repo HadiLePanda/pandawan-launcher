@@ -359,7 +359,8 @@ async fn check_game_update(
         .app_data_dir()
         .map_err(|e| LauncherError::Io(e.to_string()))?;
 
-    match load_installation(&app_data_dir, &game_id)? {
+    let root = active_root(&app).await;
+    match load_installation(&app_data_dir, &game_id)?.filter(|game| installed_at(game, &root)) {
         Some(installation) => Ok(needs_update(&installation, &manifest)),
         None => Ok(true), // Not installed
     }
@@ -507,6 +508,20 @@ async fn launch_game(
     }
 }
 
+fn installed_at(game: &GameInstallation, root: &std::path::Path) -> bool {
+    let exe = game.install_path.join(&game.executable);
+    game.install_path == root.join(&game.game_id)
+        && exe.is_file()
+        && assert_path_inside_root(&game.install_path, root).is_ok()
+        && assert_path_inside_root(&exe, &game.install_path).is_ok()
+}
+
+async fn active_root(app: &AppHandle) -> PathBuf {
+    let state = app.state::<LauncherState>();
+    let settings = state.settings.lock().await;
+    games_root(&settings)
+}
+
 /// Get list of installed games
 #[tauri::command]
 #[specta::specta]
@@ -515,7 +530,11 @@ async fn get_installed_games(app: AppHandle) -> Result<Vec<GameInstallation>, La
         .path()
         .app_data_dir()
         .map_err(|e| LauncherError::Io(e.to_string()))?;
-    Ok(list_installations(&app_data_dir)?)
+    let root = active_root(&app).await;
+    Ok(list_installations(&app_data_dir)?
+        .into_iter()
+        .filter(|game| installed_at(game, &root))
+        .collect())
 }
 
 /// Get game installation info
@@ -532,7 +551,8 @@ async fn get_game_installation(
         .path()
         .app_data_dir()
         .map_err(|e| LauncherError::Io(e.to_string()))?;
-    Ok(load_installation(&app_data_dir, &game_id)?)
+    let root = active_root(&app).await;
+    Ok(load_installation(&app_data_dir, &game_id)?.filter(|game| installed_at(game, &root)))
 }
 
 /// Uninstall a game
@@ -625,6 +645,22 @@ async fn save_settings(
         .path()
         .app_data_dir()
         .map_err(|e| LauncherError::Io(e.to_string()))?;
+
+    let changing_root = active_root(&app).await != games_root(&new_settings);
+    let _operation = if changing_root {
+        let guard = state
+            .game_operation
+            .try_lock()
+            .map_err(|_| LauncherError::Other("Wait for the game operation to finish".into()))?;
+        if !state.running_games.lock().await.games.is_empty() {
+            return Err(LauncherError::Other(
+                "Close running games before changing folders".into(),
+            ));
+        }
+        Some(guard)
+    } else {
+        None
+    };
 
     let settings = update_settings(&state.settings, &app_data_dir, |current| {
         *current = new_settings;
@@ -1046,6 +1082,18 @@ mod tests {
             total_playtime_seconds: 0,
             executable: "game.exe".to_string(),
         }
+    }
+
+    #[test]
+    fn installation_requires_active_root_and_executable() {
+        let root = tempfile::tempdir().unwrap();
+        let mut game = inst(1, "stable");
+        game.install_path = root.path().join(&game.game_id);
+        std::fs::create_dir(&game.install_path).unwrap();
+        assert!(!installed_at(&game, root.path()));
+        std::fs::write(game.install_path.join(&game.executable), b"game").unwrap();
+        assert!(installed_at(&game, root.path()));
+        assert!(!installed_at(&game, &root.path().join("other")));
     }
 
     fn target(build: u64, channel: &str) -> GameManifest {

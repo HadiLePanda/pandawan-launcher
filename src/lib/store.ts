@@ -258,8 +258,10 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
 
   setSettings: async (settings) => {
     try {
+      const folderChanged = get().settings?.gamesInstallPath !== settings.gamesInstallPath;
       await gameService.saveSettings(settings);
       set({ settings, error: null });
+      if (folderChanged) await get().loadGames();
     } catch (err) {
       // Rethrown: Settings.tsx closes its dialog on success, so swallowing this
       // made a failed save look like it worked and the catch there was dead code.

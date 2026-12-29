@@ -23,6 +23,7 @@ vi.mock('./game-service', () => ({
   checkForUpdates: vi.fn(),
   loadInstallation: vi.fn(),
   loadInstalledGames: vi.fn(),
+  saveSettings: vi.fn(),
   uninstallGame: vi.fn(),
   pendingUpdate: vi.fn(),
   launchGame: vi.fn(),
@@ -119,6 +120,17 @@ describe('store update-notification gating', () => {
       games: [makeGame()],
       settings: makeSettings(),
     });
+  });
+
+  it('rescans installations when changing folders and restoring the default', async () => {
+    const { setSettings } = store.useLauncherStore.getState();
+    vi.mocked(loadInstalledGames)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([makeInstallation()]);
+    await setSettings(makeSettings({ gamesInstallPath: 'D:/empty' }));
+    expect(store.useLauncherStore.getState().games[0].status).toBe('not_installed');
+    await setSettings(makeSettings());
+    expect(store.useLauncherStore.getState().games[0].status).toBe('installed');
   });
 
   it('notifies exactly once across repeated detections of the same update', async () => {
