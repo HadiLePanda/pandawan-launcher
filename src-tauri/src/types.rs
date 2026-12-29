@@ -91,7 +91,7 @@ pub struct FileEntry {
     pub compress: Option<bool>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq)]
 pub struct GameInstallation {
     pub game_id: String,
     pub installed_version: String,

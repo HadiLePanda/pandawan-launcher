@@ -226,8 +226,11 @@ pub(crate) fn recover(data: &Path, root: &Path, id: &str) -> Result<(), PatchErr
     }
     let record = data.join("installations").join(format!("{id}.json"));
     if let Some(old) = &journal.previous {
-        let bytes = serde_json::to_vec_pretty(old)?;
-        if fs::read(&record).ok().as_deref() != Some(&bytes) {
+        // HashMap order can change when the journal is read after a restart.
+        let current = fs::read(&record)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<GameInstallation>(&bytes).ok());
+        if current.as_ref() != Some(old) {
             super::save_installation(data, old)?;
         }
     } else if record.try_exists()? {

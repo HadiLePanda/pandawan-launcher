@@ -1326,6 +1326,39 @@ mod tests {
     // =========================================================================
 
     #[test]
+    fn failed_swap_restores_files_without_rewriting_an_unchanged_record() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let root = data.join("test-game");
+        fs::create_dir(&root).unwrap();
+        let mut old = create_test_installation();
+        old.install_path = root.clone();
+        save_installation(data, &old).unwrap();
+        let record = data.join("installations/test-game.json");
+        let compact = serde_json::to_vec(&old).unwrap();
+        fs::write(&record, &compact).unwrap();
+        fs::create_dir(record.with_extension("json.tmp")).unwrap();
+
+        fs::write(root.join("game.exe"), "old").unwrap();
+        fs::write(root.join("save"), "keep").unwrap();
+        let staged = data.join("staged");
+        fs::write(&staged, "new").unwrap();
+        let mut swap = FileSwap::new(&root).unwrap();
+        swap.replace("game.exe", Some(&staged)).unwrap();
+        swap.replace("asset", Some(&data.join("missing"))).unwrap();
+        assert!(swap.apply(data, "test-game", Some(old)).is_err());
+        assert!(!staged.exists());
+        drop(swap);
+
+        assert_eq!(fs::read(root.join("game.exe")).unwrap(), b"old");
+        assert_eq!(fs::read(root.join("save")).unwrap(), b"keep");
+        assert_eq!(fs::read(record).unwrap(), compact);
+        assert!(!data.join("pending-updates/test-game.json").exists());
+        recover_pending(data, data).unwrap();
+        assert_eq!(fs::read_dir(root).unwrap().count(), 2);
+    }
+
+    #[test]
     fn restart_restores_interrupted_swap_and_record() {
         let temp = tempfile::tempdir().unwrap();
         let data = temp.path();
