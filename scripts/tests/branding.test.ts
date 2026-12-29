@@ -1,3 +1,4 @@
+import { AVATAR_IDS, avatarUrl } from '../../src/lib/avatars';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import sharp from 'sharp';
@@ -19,4 +20,17 @@ it('uses the application icon on the splash screen and in the header', async () 
   const mac = readFileSync('src-tauri/icons/icon.icns');
   expect(mac.toString('ascii', 0, 4)).toBe('icns');
   expect(mac.readUInt32BE(4)).toBe(mac.length);
+});
+
+it('renders every saved panda choice as a distinct small icon', async () => {
+  const avatars = await Promise.all(
+    AVATAR_IDS.map(async (id) => {
+      const png = await sharp('public' + avatarUrl(id))
+        .resize(36, 36)
+        .png()
+        .toBuffer();
+      return png.toString('base64');
+    })
+  );
+  expect(new Set(avatars).size).toBe(AVATAR_IDS.length);
 });

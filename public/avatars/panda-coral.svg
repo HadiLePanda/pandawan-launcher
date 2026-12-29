@@ -1,17 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <circle cx="32" cy="32" r="32" fill="#fb7185"/>
-  <circle cx="32" cy="32" r="29" fill="#f43f5e" opacity="0.4"/>
-  <circle cx="17" cy="19" r="8" fill="#111827"/>
-  <circle cx="47" cy="19" r="8" fill="#111827"/>
-  <circle cx="18" cy="20" r="3" fill="#374151"/>
-  <circle cx="46" cy="20" r="3" fill="#374151"/>
-  <ellipse cx="32" cy="35" rx="18" ry="16" fill="#ffffff"/>
-  <ellipse cx="24" cy="31" rx="6" ry="8" fill="#111827"/>
-  <ellipse cx="40" cy="31" rx="6" ry="8" fill="#111827"/>
-  <circle cx="24" cy="30" r="2.2" fill="#ffffff"/>
-  <circle cx="40" cy="30" r="2.2" fill="#ffffff"/>
-  <ellipse cx="32" cy="37" rx="2.8" ry="1.9" fill="#111827"/>
-  <path d="M29.5 39.5 Q32 42 34.5 39.5" stroke="#111827" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-  <path d="M13 46 Q32 54 51 46 L50.5 51 Q32 58 13.5 51 Z" fill="#f4f4f5" opacity="0.95"/>
-  <path d="M40 49 Q42 55 46 57 L49 54 Q46 51 44 48 Z" fill="#e2e8f0"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" fill="#101218">
+  <circle id="backdrop" cx="50" cy="50" r="50" fill="#ff897b"/>
+  <circle cx="25" cy="33" r="16"/>
+  <circle cx="75" cy="33" r="16"/>
+  <path fill="#fffbf5" d="M50 25C72 25 89 44 89 63C89 82 70 89 50 89S11 82 11 63C11 44 28 25 50 25Z"/>
+  <path id="patch" d="M26 45Q28 42 31 44L40 50Q43 52 40 57C36 64 24 70 20 64Q16 57 26 45Z"/>
+  <use href="#patch" transform="translate(100 0) scale(-1 1)"/>
+  <g id="eyes" fill="#fff"><path d="M62 56Q67 49 72 56" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/><path d="M28 56Q33 49 38 56" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/></g>
+  <path d="M46 61C46 58 54 58 54 61Q50 68 46 61Z"/>
+  <path id="smile" d="M41 66Q45 71 50 67Q55 71 59 66" fill="none" stroke="#101218" stroke-width="2.4" stroke-linecap="round"/>
 </svg>
