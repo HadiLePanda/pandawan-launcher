@@ -4,6 +4,7 @@ import {
   Bell,
   User,
   Settings,
+  ShoppingBag,
   ServerOff,
   RefreshCw,
   ChevronLeft,
@@ -197,11 +198,6 @@ export function MainNav({
   const [isRestarting, setIsRestarting] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const updateMenuRef = useRef<HTMLDivElement>(null);
-  // Arrow-key navigation needs a handle on each tab so focus follows the change.
-  const navTabRefs = useRef<Partial<Record<'games' | 'news' | 'store', HTMLButtonElement | null>>>(
-    {}
-  );
-
   useEffect(() => {
     if (!isProfileMenuOpen) return;
 
@@ -349,22 +345,16 @@ export function MainNav({
           role="tablist"
           aria-label={t('topBar.mainNavigation')}
           onKeyDown={(e) => {
-            // The strip is a tablist, so it owes arrow-key traversal; otherwise it is
-            // three buttons claiming to be tabs that Tab alone can reach.
             if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
             e.preventDefault();
-            const order: Array<'games' | 'news' | 'store'> = ['games', 'news', 'store'];
-            // Downloads is a view with no tab in this strip (it is the icon in the
-            // right-hand cluster), so a strip left on it starts from Games.
-            const at = Math.max(order.indexOf(activeView as 'games' | 'news' | 'store'), 0);
-            const step = e.key === 'ArrowRight' ? 1 : -1;
-            // Hoisted: `at` came from order.indexOf, so the modulo stays inside it.
-            const next = order[(at + step + order.length) % order.length] as
-              'games' | 'news' | 'store';
-            if (next === 'games') onGamesClick();
-            else if (next === 'news') onNewsClick();
-            else onStoreClick();
-            navTabRefs.current[next]?.focus();
+            const tabs = Array.from(
+              e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+            );
+            const current = tabs.indexOf(e.target as HTMLButtonElement);
+            const next =
+              tabs[(current + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+            next?.focus();
+            next?.click();
           }}
         >
           {/* Games is a plain tab now. The hover dropdown only ever offered
@@ -373,9 +363,6 @@ export function MainNav({
               duplicate entry. */}
           <button
             type="button"
-            ref={(node) => {
-              navTabRefs.current.games = node;
-            }}
             onClick={onGamesClick}
             role="tab"
             aria-selected={activeView === 'games'}
@@ -385,27 +372,12 @@ export function MainNav({
           </button>
           <button
             type="button"
-            ref={(node) => {
-              navTabRefs.current.news = node;
-            }}
             onClick={onNewsClick}
             role="tab"
             aria-selected={activeView === 'news'}
             className={cn('nav-tab', activeView === 'news' && 'nav-tab-active')}
           >
             {t('topBar.news')}
-          </button>
-          <button
-            type="button"
-            ref={(node) => {
-              navTabRefs.current.store = node;
-            }}
-            onClick={onStoreClick}
-            role="tab"
-            aria-selected={activeView === 'store'}
-            className={cn('nav-tab', activeView === 'store' && 'nav-tab-active')}
-          >
-            {t('topBar.store')}
           </button>
         </nav>
       </div>
@@ -512,6 +484,18 @@ export function MainNav({
               >
                 <Settings className="w-4 h-4" aria-hidden="true" />
                 <span>{t('topBar.profileSettings')}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="profile-menu-item"
+                onClick={() => {
+                  setIsProfileMenuOpen(false);
+                  onStoreClick();
+                }}
+              >
+                <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                <span>{t('topBar.store')}</span>
               </button>
             </div>
           )}

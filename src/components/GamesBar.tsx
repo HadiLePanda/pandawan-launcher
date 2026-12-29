@@ -50,8 +50,6 @@ function GamesBarGameButton({
         ].join(' ')}
         data-art-failed={artFailed ? 'true' : undefined}
         aria-label={game.name}
-        // The bar already renders the name in a hover tip; this makes it a real
-        // tooltip too, and is the rule's other half for an icon-only control.
         title={game.name}
         // Installed is opacity and greyscale, selected is a blue underline. Both are
         // colour alone, so both states are stated rather than only drawn.
@@ -69,8 +67,8 @@ function GamesBarGameButton({
           />
         )}
         <Gamepad2 size={20} className="games-bar-icon-fallback" />
+        <span className="games-bar-label">{game.name}</span>
       </button>
-      <span className="games-bar-tip">{game.name}</span>
     </div>
   );
 }
@@ -108,8 +106,8 @@ export function GamesBar({
           onClick={() => onSelect(null)}
         >
           <LayoutGrid size={20} />
+          <span className="games-bar-label">{t('gamesBar.allGames')}</span>
         </button>
-        <span className="games-bar-tip">{t('gamesBar.allGames')}</span>
       </div>
       {visibleGames.length > 0 && <div className="games-bar-divider" aria-hidden="true" />}
       {visibleGames.map((game) => (

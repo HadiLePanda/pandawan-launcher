@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import '@/lib/i18n';
 import type { Game, NewsItem } from '@/types';
+import { GamesBar } from './GamesBar';
 import { GamePage } from './GamePage';
 
 const installed: Game = {
@@ -127,4 +128,29 @@ describe('game page', () => {
     expect(html).toContain('Not available on this device');
     expect(html).toMatch(/<button[^>]*disabled[^>]*game-detail-play-btn/);
   });
+});
+
+it('labels the library and pinned games and keeps the overflow count', () => {
+  const games = Array.from({ length: 8 }, (_, i) => ({
+    ...installed.info,
+    id: String(i),
+    name: 'Demo ' + i,
+  }));
+  const action = vi.fn();
+  const html = renderToStaticMarkup(
+    <GamesBar
+      games={games}
+      installedIds={new Set(['0'])}
+      unpinnedGameIds={[]}
+      selectedGameId="0"
+      isOverviewSelected={false}
+      onSelect={action}
+      onContextMenu={action}
+      onOpenPins={action}
+    />
+  );
+  expect(html).toContain('>All Games</span>');
+  expect(html).toContain('>Demo 0</span>');
+  expect(html).not.toContain('Demo 7');
+  expect(html).toContain('+1');
 });
