@@ -256,6 +256,7 @@ it('keeps download artwork compact and lets the graph use remaining width', () =
       values.set(rule.selector + '/' + d.prop, d.value);
     });
   });
+  expect(values.get('.light .download-row-status/color')).toBe('var(--action-hover)');
   expect(values.get('.download-row-art/width')).toBe('168px');
   expect(values.get('.download-row-graph/flex')).toBe('1 1 160px');
 });

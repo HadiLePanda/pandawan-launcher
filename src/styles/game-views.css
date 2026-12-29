@@ -326,6 +326,10 @@
   color: var(--ink-default);
 }
 
+.light .download-row-status {
+  color: var(--action-hover);
+}
+
 .download-row-status {
   display: flex;
   align-items: center;
@@ -502,6 +506,11 @@
   background: var(--surface-hover);
 }
 
+.light
+  .notifications-panel-item-unread
+  :is(.notifications-panel-item-text, .notifications-panel-item-date) {
+  color: color-mix(in srgb, var(--ink-muted) 70%, var(--ink-default));
+}
 .notifications-panel-item-unread {
   background: var(--surface-hover);
 }
