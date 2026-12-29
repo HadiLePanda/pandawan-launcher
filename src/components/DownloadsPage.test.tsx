@@ -13,6 +13,7 @@ it('shows the page title when idle and a timestamp instead of progress when comp
       finished={[{ gameId: 'demo', name: 'Demo', totalBytes: 300, finishedAt: 0 }]}
     />
   );
+  expect(html).toContain('Finished (1)');
   expect(html).toContain('1970-01-01');
   expect(html).not.toContain('progressbar');
 });

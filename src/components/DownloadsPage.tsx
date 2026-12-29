@@ -44,7 +44,7 @@ export function DownloadsPage({
     <div className="h-full overflow-auto downloads-page">
       <h1 className="downloads-title">{t('downloads.title')}</h1>
       {downloads.size === 0 && finished.length === 0 && (
-        <div className="flex flex-col items-center justify-center downloads-empty">
+        <div className="downloads-empty">
           <Download size={32} aria-hidden="true" />
           <p>{t('downloads.empty')}</p>
         </div>
@@ -56,7 +56,9 @@ export function DownloadsPage({
           at. */}
       {downloads.size > 0 && (
         <section className="downloads-section">
-          <h3 className="downloads-section-title">{t('downloads.downloading')}</h3>
+          <h2 className="downloads-section-title">
+            {t('downloads.downloading')} ({downloads.size})
+          </h2>
           <div className="downloads-list">
             {Array.from(downloads.entries()).map(([gameId, progress]) => {
               const game = gameOf(gameId);
@@ -79,7 +81,9 @@ export function DownloadsPage({
 
       {finished.length > 0 && (
         <section className="downloads-section">
-          <h3 className="downloads-section-title">{t('downloads.finished')}</h3>
+          <h2 className="downloads-section-title">
+            {t('downloads.finished')} ({finished.length})
+          </h2>
           <div className="downloads-list">
             {finished.map((f) => (
               <FinishedRow

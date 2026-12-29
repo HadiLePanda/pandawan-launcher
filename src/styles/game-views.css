@@ -157,8 +157,7 @@
 /* ----- Downloads page ----- */
 .downloads-page {
   width: 100%;
-  max-width: 60rem;
-  margin-inline: auto;
+
   padding: var(--space-9);
 }
 
@@ -326,6 +325,7 @@
    one group at the left. The cancel is the row's only action and takes the
    right end to itself. */
 .download-row-foot {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -419,12 +419,6 @@
   color: var(--ink-default);
 }
 
-.downloads-empty {
-  min-height: 50vh;
-  gap: 1rem;
-  color: var(--ink-muted);
-}
-
 /* ----- Notifications panel ----- */
 .notifications-panel {
   width: 100%;
@@ -468,6 +462,7 @@
   display: grid;
   gap: 0.75rem;
 }
+.downloads-empty,
 .notifications-panel-empty {
   display: flex;
   align-items: center;
