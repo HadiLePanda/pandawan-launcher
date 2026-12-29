@@ -8,8 +8,9 @@ it('labels general preferences and disables saving an untouched draft', () => {
   expect(html).toMatch(/<button[^>]*disabled[^>]*>Save/i);
 });
 
-it('offers expandable guidance for switches', () => {
+it('links switch help to an overlay without expanding the row', () => {
   const html = renderToStaticMarkup(<Settings onClose={vi.fn()} />);
-  expect(html).toContain('<details');
-  expect(html).toContain('<summary aria-label=');
+  expect(html).not.toContain('<details');
+  expect(html).toContain('role="tooltip"');
+  expect(html).toContain('aria-describedby=');
 });

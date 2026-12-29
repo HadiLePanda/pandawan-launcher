@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useId, useState, useEffect, useRef } from 'react';
 import {
   X,
   Folder,
@@ -445,7 +445,6 @@ function DownloadSettings({ settings, onChange }: TabProps) {
           ))}
         </select>
       </SettingItem>
-
     </div>
   );
 }
@@ -591,61 +590,57 @@ function AboutSettings({ settings, onChange }: TabProps) {
           belongs to the update action, and the log folder is a support action
           that does not warrant a row of its own. */}
       <div className="about-actions">
-        {/* Heading and action on one line: the buttons are the point of this card,
-            and stacking them under the title left the right half empty. */}
-        <div className="about-actions-head">
-          <span className="body">{t('settings.about.updates.title')}</span>
-          <div className="about-actions-row">
-            <button
-              onClick={() => void checkForUpdates({ manual: true })}
-              disabled={busy}
-              className="btn btn-secondary btn-sm"
-            >
-              {updaterStatus === 'checking' && <Loader2 className="update-spinner w-3.5 h-3.5" />}
-              {t('settings.about.updates.checkButton')}
-            </button>
-            {/* The update is found here, so installing it belongs here too:
+        <h4 className="setting-title">{t('settings.about.updates.title')}</h4>
+        <div className="about-actions-row">
+          <button
+            onClick={() => void checkForUpdates({ manual: true })}
+            disabled={busy}
+            className="btn btn-secondary btn-sm"
+          >
+            {updaterStatus === 'checking' && <Loader2 className="update-spinner w-3.5 h-3.5" />}
+            {t('settings.about.updates.checkButton')}
+          </button>
+          {/* The update is found here, so installing it belongs here too:
                 sending the user to the top-right button to act on what this
                 panel just told them was the wrong place to look. */}
-            {updaterStatus === 'available' && (
-              <button
-                onClick={() => void downloadAndInstall()}
-                className="btn btn-primary btn-sm update-enter"
-              >
-                {t('settings.about.updates.installButton')}
-              </button>
-            )}
-            {updaterStatus === 'ready' && (
-              <button
-                onClick={() => {
-                  if (!confirmRestartWhileGameRunning(gameRunning)) return;
-                  void restartToApplyUpdate();
-                }}
-                className="btn btn-primary btn-sm update-restart"
-              >
-                <svg
-                  className="update-check w-3.5 h-3.5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M4 12.5l5 5L20 6.5" />
-                </svg>
-                {t('settings.about.updates.restartButton')}
-              </button>
-            )}
+          {updaterStatus === 'available' && (
             <button
-              onClick={() => void handleOpenLogs()}
-              disabled={openingLogs}
-              className="btn btn-ghost btn-sm"
+              onClick={() => void downloadAndInstall()}
+              className="btn btn-primary btn-sm update-enter"
             >
-              {t('settings.about.logs.openButton')}
+              {t('settings.about.updates.installButton')}
             </button>
-          </div>
+          )}
+          {updaterStatus === 'ready' && (
+            <button
+              onClick={() => {
+                if (!confirmRestartWhileGameRunning(gameRunning)) return;
+                void restartToApplyUpdate();
+              }}
+              className="btn btn-primary btn-sm update-restart"
+            >
+              <svg
+                className="update-check w-3.5 h-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 12.5l5 5L20 6.5" />
+              </svg>
+              {t('settings.about.updates.restartButton')}
+            </button>
+          )}
+          <button
+            onClick={() => void handleOpenLogs()}
+            disabled={openingLogs}
+            className="btn btn-ghost btn-sm"
+          >
+            {t('settings.about.logs.openButton')}
+          </button>
         </div>
         <ToggleSetting
           title={t('settings.about.updates.autoUpdate.title')}
@@ -714,17 +709,35 @@ interface ToggleSettingProps {
 
 function ToggleSetting({ title, description, checked, onChange }: ToggleSettingProps) {
   const { t } = useTranslation();
+  const helpId = useId();
+  const [showHelp, setShowHelp] = useState(false);
   const label = `${title} - ${checked ? t('settings.toggle.on') : t('settings.toggle.off')}`;
   return (
     <div className="toggle-row">
       <div>
         <h4 className="setting-title">{title}</h4>
-        <details className="setting-help">
-          <summary aria-label={description} title={description}>
-            ⓘ
-          </summary>
-          <p className="setting-desc">{description}</p>
-        </details>
+        <button
+          type="button"
+          className="setting-help"
+          aria-label={title}
+          aria-describedby={helpId}
+          onFocus={() => setShowHelp(true)}
+          onBlur={() => setShowHelp(false)}
+          onMouseEnter={() => setShowHelp(true)}
+          onMouseLeave={() => setShowHelp(false)}
+          onClick={() => setShowHelp(true)}
+          onKeyDown={(event) => {
+            if (showHelp && event.key === 'Escape') {
+              event.stopPropagation();
+              setShowHelp(false);
+            }
+          }}
+        >
+          <Info size={15} aria-hidden="true" />
+        </button>
+        <span role="tooltip" id={helpId} hidden={!showHelp} className="setting-tip">
+          {description}
+        </span>
       </div>
       <button
         onClick={() => onChange(!checked)}
