@@ -303,56 +303,49 @@ function GeneralSettings({ settings, onChange }: TabProps) {
         title={t('settings.general.installLocation.title')}
         description={t('settings.general.installLocation.description')}
       >
-        {/* Stacked rather than side by side: the setting's control column is a row
-            for a single control, which put the note beside the path and squeezed
-            it to a few words. */}
-        <div className="install-path-stack">
-          <div className="install-path-row">
-            {/* One line that scrolls rather than wraps: a wrapped path grew the
+        <div className="install-path-row">
+          {/* One line that scrolls rather than wraps: a wrapped path grew the
                 row and pushed the controls out of the panel. */}
-            <div className="install-path-box" title={resolvedPath}>
-              {resolvedPath}
-            </div>
-            <div className="cluster cluster-sm">
-              {/* These act on the folder in use, which exists even on the default,
-                so they are available either way. */}
-              <button
-                onClick={handleOpenFolder}
-                className="btn btn-secondary btn-sm"
-                title={t('settings.general.installLocation.openFolder')}
-                aria-label={t('settings.general.installLocation.openFolder')}
-              >
-                <Folder className="w-4 h-4" />
-              </button>
-              <button
-                onClick={handleCopy}
-                className="btn btn-secondary btn-sm"
-                title={t('settings.general.installLocation.copyPath')}
-                aria-label={t('settings.general.installLocation.copyPath')}
-              >
-                {copied ? <Check className="w-4 h-4 text-action" /> : <Copy className="w-4 h-4" />}
-              </button>
-              <button onClick={handleBrowse} className="btn btn-secondary btn-sm">
-                {t('settings.general.installLocation.browse')}
-              </button>
-              {/* Only meaningful once a custom path is set: there is nothing to
-                reset back to otherwise. */}
-              {installPath && (
-                <button
-                  onClick={handleReset}
-                  className="btn btn-ghost btn-sm"
-                  title={t('settings.general.installLocation.reset')}
-                >
-                  {t('settings.general.installLocation.reset')}
-                </button>
-              )}
-            </div>
+          <div className="install-path-box" title={resolvedPath}>
+            {resolvedPath}
           </div>
-          {/* Say where the path came from, so an unchanged field does not read as
-            "never configured". */}
-          {usingDefault && (
-            <p className="caption">{t('settings.general.installLocation.usingDefault')}</p>
-          )}
+          <div className="cluster cluster-sm">
+            {/* These act on the folder in use, which exists even on the default,
+                so they are available either way. */}
+            <button
+              onClick={handleOpenFolder}
+              className="btn btn-secondary btn-sm"
+              title={t('settings.general.installLocation.openFolder')}
+              aria-label={t('settings.general.installLocation.openFolder')}
+            >
+              <Folder className="w-4 h-4" />
+            </button>
+            <button
+              onClick={handleCopy}
+              className="btn btn-secondary btn-sm"
+              title={t('settings.general.installLocation.copyPath')}
+              aria-label={t('settings.general.installLocation.copyPath')}
+            >
+              {copied ? <Check className="w-4 h-4 text-action" /> : <Copy className="w-4 h-4" />}
+            </button>
+            <button onClick={handleBrowse} className="btn btn-secondary btn-sm">
+              {t('settings.general.installLocation.browse')}
+            </button>
+            {usingDefault && (
+              <span className="caption">{t('settings.general.installLocation.usingDefault')}</span>
+            )}
+            {/* Only meaningful once a custom path is set: there is nothing to
+                reset back to otherwise. */}
+            {installPath && (
+              <button
+                onClick={handleReset}
+                className="btn btn-ghost btn-sm"
+                title={t('settings.general.installLocation.reset')}
+              >
+                {t('settings.general.installLocation.reset')}
+              </button>
+            )}
+          </div>
         </div>
       </SettingItem>
 
@@ -484,10 +477,7 @@ function AccountSettings() {
   };
   return (
     <div className="setting-group">
-      <SettingItem
-        icon={User}
-        title={t('settings.account.avatar.title')}
-      >
+      <SettingItem icon={User} title={t('settings.account.avatar.title')}>
         <div className="avatar-picker">
           {AVATAR_IDS.map((id) => (
             <button
@@ -685,13 +675,44 @@ function SettingItem({
         <div className="setting-icon">
           <Icon className="w-4 h-4" />
         </div>
-        <div>
+        <div className="flex items-center gap-1">
           <h4 className="setting-title">{title}</h4>
-          {description && <p className="setting-desc">{description}</p>}
+          {description && <SettingHelp title={title} description={description} />}
         </div>
       </div>
       <div className={controlClassName}>{children}</div>
     </div>
+  );
+}
+
+function SettingHelp({ title, description }: { title: string; description: string }) {
+  const helpId = useId();
+  const [showHelp, setShowHelp] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="setting-help"
+        aria-label={title}
+        aria-describedby={helpId}
+        onFocus={() => setShowHelp(true)}
+        onBlur={() => setShowHelp(false)}
+        onMouseEnter={() => setShowHelp(true)}
+        onMouseLeave={() => setShowHelp(false)}
+        onClick={() => setShowHelp(true)}
+        onKeyDown={(event) => {
+          if (showHelp && event.key === 'Escape') {
+            event.stopPropagation();
+            setShowHelp(false);
+          }
+        }}
+      >
+        <Info size={15} aria-hidden="true" />
+      </button>
+      <span role="tooltip" id={helpId} hidden={!showHelp} className="setting-tip">
+        {description}
+      </span>
+    </>
   );
 }
 
@@ -704,35 +725,12 @@ interface ToggleSettingProps {
 
 function ToggleSetting({ title, description, checked, onChange }: ToggleSettingProps) {
   const { t } = useTranslation();
-  const helpId = useId();
-  const [showHelp, setShowHelp] = useState(false);
   const label = `${title} - ${checked ? t('settings.toggle.on') : t('settings.toggle.off')}`;
   return (
     <div className="toggle-row">
       <div>
         <h4 className="setting-title">{title}</h4>
-        <button
-          type="button"
-          className="setting-help"
-          aria-label={title}
-          aria-describedby={helpId}
-          onFocus={() => setShowHelp(true)}
-          onBlur={() => setShowHelp(false)}
-          onMouseEnter={() => setShowHelp(true)}
-          onMouseLeave={() => setShowHelp(false)}
-          onClick={() => setShowHelp(true)}
-          onKeyDown={(event) => {
-            if (showHelp && event.key === 'Escape') {
-              event.stopPropagation();
-              setShowHelp(false);
-            }
-          }}
-        >
-          <Info size={15} aria-hidden="true" />
-        </button>
-        <span role="tooltip" id={helpId} hidden={!showHelp} className="setting-tip">
-          {description}
-        </span>
+        <SettingHelp title={title} description={description} />
       </div>
       <button
         onClick={() => onChange(!checked)}

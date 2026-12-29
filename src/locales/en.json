@@ -189,12 +189,12 @@
     "general": {
       "installLocation": {
         "browse": "Browse",
-        "description": "Where your games are installed",
+        "description": "Select the folder that contains your game folders. Changing it does not move files.",
         "title": "Game Install Location",
         "copyPath": "Copy path",
         "openFolder": "Open folder",
         "reset": "Reset",
-        "usingDefault": "Using the default location"
+        "usingDefault": "Default"
       },
       "language": {
         "en": "English",
