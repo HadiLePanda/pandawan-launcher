@@ -185,6 +185,12 @@ jobs:
           uploadUpdaterJson: true
           args: ${{ matrix.args }}
 
+      - name: Verify Windows executable icon
+        if: matrix.name == 'windows'
+        env:
+          LAUNCHER_EXE: src-tauri/target/release/pandawan-launcher.exe
+        run: npm test -- scripts/tests/branding.test.ts
+
   # Mirror the signed bundles and the updater manifest to the R2 bucket that
   # the launcher's updater endpoint points at. The GitHub release above is
   # private, so its asset URLs are not readable by players: the URLs inside

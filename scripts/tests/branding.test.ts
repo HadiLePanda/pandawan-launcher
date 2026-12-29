@@ -3,23 +3,50 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import sharp from 'sharp';
 
-it('uses the application icon on the splash screen and in the header', async () => {
-  const png = readFileSync('src-tauri/icons/icon.png');
-  expect(readFileSync('public/logo-circle-p.png').equals(png)).toBe(true);
-  const ico = readFileSync('src-tauri/icons/icon.ico');
+const source = 'public/orbit.svg';
+const ico = readFileSync('src-tauri/icons/icon.ico');
+
+it('uses one Orbit source for every launcher surface', async () => {
+  for (const path of [
+    'index.html',
+    'src/components/AppHeader.tsx',
+    'src/components/Settings.tsx',
+  ]) {
+    expect(readFileSync(path, 'utf8')).toContain('src="/orbit.svg"');
+  }
+  const expected = await sharp(source).resize(512, 512).raw().toBuffer();
+  expect((await sharp('src-tauri/icons/icon.png').raw().toBuffer()).equals(expected)).toBe(true);
+});
+
+it('generates the desktop icons from Orbit', async () => {
   const count = ico.readUInt16LE(4);
   const sizes = [];
   for (let i = 0; i < count; i++) {
     const offset = 6 + i * 16;
     const start = ico.readUInt32LE(offset + 12);
-    const image = await sharp(ico.subarray(start, start + ico.readUInt32LE(offset + 8))).metadata();
+    const frame = ico.subarray(start, start + ico.readUInt32LE(offset + 8));
+    const image = await sharp(frame).metadata();
     expect(image.width).toBe(image.height);
+    const expected = await sharp('src-tauri/icons/icon.png')
+      .resize(image.width, image.height)
+      .raw()
+      .toBuffer();
+    expect((await sharp(frame).raw().toBuffer()).equals(expected)).toBe(true);
     sizes.push(image.width);
   }
   expect(sizes).toEqual([16, 32, 48, 64, 128, 256]);
   const mac = readFileSync('src-tauri/icons/icon.icns');
   expect(mac.toString('ascii', 0, 4)).toBe('icns');
   expect(mac.readUInt32BE(4)).toBe(mac.length);
+  const size = mac.readUInt32BE(12);
+  const expected = await sharp(source).resize(128, 128).raw().toBuffer();
+  expect(
+    (
+      await sharp(mac.subarray(16, 8 + size))
+        .raw()
+        .toBuffer()
+    ).equals(expected)
+  ).toBe(true);
 });
 
 it('renders every saved panda choice as a distinct small icon', async () => {
@@ -50,3 +77,16 @@ it('leaves the neutral panda background transparent', async () => {
   expect(pixels[(5 * 100 + 50) * 4 + 3]).toBe(0);
   expect(pixels[(50 * 100 + 50) * 4 + 3]).toBe(255);
 });
+
+if (process.env.LAUNCHER_EXE) {
+  const exe = process.env.LAUNCHER_EXE;
+  it('embeds each generated Windows icon size in the built executable', () => {
+    const binary = readFileSync(exe);
+    for (let i = 0; i < ico.readUInt16LE(4); i++) {
+      const offset = 6 + i * 16;
+      const start = ico.readUInt32LE(offset + 12);
+      const frame = ico.subarray(start, start + ico.readUInt32LE(offset + 8));
+      expect(binary.includes(frame), `Missing Orbit icon at ${ico[offset] || 256}px`).toBe(true);
+    }
+  });
+}

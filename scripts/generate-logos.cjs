@@ -94,11 +94,11 @@ async function createIcns(pngPath, icnsPath) {
 }
 
 async function main() {
-  const circlePSvg = path.join(ICONS_DIR, 'logo-pandawan-circle-p.svg');
+  const orbit = path.join(ROOT, 'public', 'orbit.svg');
   const pandaSvg = path.join(ICONS_DIR, 'logo-pandawan-panda.svg');
 
-  if (!fs.existsSync(circlePSvg)) {
-    console.error(`Error: ${circlePSvg} not found`);
+  if (!fs.existsSync(orbit)) {
+    console.error(`Error: ${orbit} not found`);
     process.exit(1);
   }
   if (!fs.existsSync(pandaSvg)) {
@@ -106,23 +106,15 @@ async function main() {
     process.exit(1);
   }
 
-  console.log('Generating Circle P assets...');
-  const circlePng = path.join(ICONS_DIR, 'icon.png');
-  await svgToPng(circlePSvg, circlePng, 512);
+  console.log('Generating Orbit assets...');
+  const png = path.join(ICONS_DIR, 'icon.png');
+  await svgToPng(orbit, png, 512);
 
   // ICO
-  await pngToIco(circlePng, path.join(ICONS_DIR, 'icon.ico'));
+  await pngToIco(png, path.join(ICONS_DIR, 'icon.ico'));
 
   // ICNS
-  await createIcns(circlePSvg, path.join(ICONS_DIR, 'icon.icns'));
-  fs.copyFileSync(circlePng, path.join(ROOT, 'public', 'logo-circle-p.png'));
-
-  // Replace master icon.svg with Circle P
-  fs.copyFileSync(circlePSvg, path.join(ICONS_DIR, 'icon.svg'));
-  console.log(
-    `  ${path.relative(ROOT, path.join(ICONS_DIR, 'icon.svg'))} (replaced with Circle P)`
-  );
-
+  await createIcns(orbit, path.join(ICONS_DIR, 'icon.icns'));
   console.log('\nGenerating Panda mascot assets...');
   const pandaPng = path.join(AVATARS_DIR, 'panda-mascot.png');
   await svgToPng(pandaSvg, pandaPng, 512);

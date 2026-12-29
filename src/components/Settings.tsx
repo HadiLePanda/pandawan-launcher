@@ -578,7 +578,7 @@ function AboutSettings({ settings, onChange }: TabProps) {
     <div className="setting-group">
       <div className="about-brand">
         {' '}
-        <img src="/logo-circle-p.png" alt="" className="about-logo" width={56} height={56} />
+        <img src="/orbit.svg" alt="" className="about-logo" width={56} height={56} />
         <div className="min-w-0">
           <h4 className="title-3">Pandawan Launcher</h4>
           <p className="caption">Pandawan Corp</p>
