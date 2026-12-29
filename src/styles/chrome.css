@@ -8,8 +8,8 @@
   display: flex;
   height: 66px;
   padding: 11px 12px 0;
-  gap: 6px;
   background: var(--surface-default);
+  border-bottom: 4px solid var(--selected-tab);
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -20,24 +20,30 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
 .games-bar-icon {
   position: relative;
-  gap: 10px;
-  padding-inline: 15px;
-  height: 44px;
-  border-radius: var(--radius-md);
+  gap: 9px;
+  padding-inline: 16px;
+  height: 100%;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   overflow: hidden;
   background: transparent;
   border: none;
-  transition: background var(--ease-hover);
+  opacity: 0.55;
+  filter: grayscale(60%);
+  transition:
+    opacity var(--ease-hover),
+    filter var(--ease-hover),
+    background var(--ease-hover);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: color-mix(in srgb, var(--ink-default) 80%, var(--ink-muted));
+  color: var(--ink-muted);
 }
 
 .games-bar-icon img {
@@ -61,37 +67,17 @@
   display: flex;
 }
 
-.games-bar-icon:hover {
-  background: var(--surface-hover);
+.games-bar-icon.installed {
+  opacity: 1;
+  filter: none;
 }
 
-.games-bar-icon[aria-pressed='true'] {
-  height: 100%;
-  padding-bottom: 11px;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: linear-gradient(var(--selected-tab), var(--canvas-default) 90%);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 14%);
+.games-bar-icon.selected,
+.games-bar-icon.selected:hover {
+  background: var(--selected-tab);
   color: var(--ink-default);
-}
-
-.games-bar-item:has([aria-pressed='true'])::before,
-.games-bar-item:has([aria-pressed='true'])::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  width: 8px;
-  height: 8px;
-  pointer-events: none;
-  background: radial-gradient(circle at top left, transparent 7px, var(--canvas-default) 8px);
-}
-
-.games-bar-item:has([aria-pressed='true'])::before {
-  right: 100%;
-}
-
-.games-bar-item:has([aria-pressed='true'])::after {
-  left: 100%;
-  transform: scaleX(-1);
+  opacity: 1;
+  filter: none;
 }
 
 .library-grid-icon {
@@ -102,7 +88,6 @@
   color: var(--ink-muted);
 }
 .games-bar-library {
-  color: var(--ink-muted);
   width: var(--library-width);
   padding: 0;
 }
@@ -110,20 +95,28 @@
 .games-bar-add:focus-visible {
   outline-offset: -3px;
 }
-
+.games-bar-icon:not(.selected):not(:hover) .games-bar-label {
+  color: var(--ink-muted);
+}
 .games-bar-label {
   max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--ink-default);
   font-size: 0.9375rem;
   font-weight: var(--weight-medium);
+}
+.games-bar-icon:hover {
+  background: var(--surface-hover);
+  opacity: 1;
+  filter: none;
 }
 @media (max-width: 1550px) {
   .games-bar:has(.games-bar-item:nth-of-type(7))
     .games-bar-icon:not(.games-bar-library)
     .games-bar-label {
-    max-width: 74px;
+    max-width: 76px;
   }
 }
 @media (max-width: 1100px) {
@@ -137,9 +130,9 @@
   /* Anchors .games-bar-overflow. Without it the badge positions against the
      nearest positioned ancestor instead, landing somewhere across the bar. */
   position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
+  width: 54px;
+  height: 100%;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   display: flex;
   align-items: center;
   justify-content: center;

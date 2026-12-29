@@ -169,7 +169,7 @@ describe('launcher stylesheet', () => {
   });
 });
 
-it('underlines the active section and joins both selected tab types to the page', () => {
+it('underlines the active section and keeps the production game strip with extra spacing', () => {
   const css = postcss.parse(
     ['base.css', 'chrome.css', 'design-system.css']
       .map((f) => readFileSync(path.join(stylesDir, f), 'utf8'))
@@ -199,16 +199,9 @@ it('underlines the active section and joins both selected tab types to the page'
   expect(values.get('.library-grid-icon/fill')).toBe('currentColor');
   expect(values.get('.light .library-grid-icon/color')).toBe('var(--ink-muted)');
   for (const selector of ['.games-bar-icon', '.games-bar-add'])
-    expect(values.get(selector + '/border-radius')).toBe('var(--radius-md)');
-  expect(values.get('.games-bar/border-bottom')).toBeUndefined();
+    expect(values.get(selector + '/border-radius')).toBe('var(--radius-md) var(--radius-md) 0 0');
+  expect(values.get('.games-bar/border-bottom')).toBe('4px solid var(--selected-tab)');
   expect(values.get('.games-bar/padding')).toBe('11px 12px 0');
-  expect(values.get('.games-bar-icon/filter')).toBeUndefined();
-  const selected = ".games-bar-icon[aria-pressed='true']";
-  expect(values.get(selected + '/height')).toBe('100%');
-  expect(values.get(selected + '/padding-bottom')).toBe('11px');
-  expect(values.get(selected + '/background')).toBe(
-    'linear-gradient(var(--selected-tab), var(--canvas-default) 90%)'
-  );
   for (const selector of ['.games-bar-library', '.nav-library-column'])
     expect(values.get(selector + '/width')).toBe('var(--library-width)');
 });
