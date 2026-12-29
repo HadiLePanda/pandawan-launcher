@@ -236,6 +236,12 @@ describe('store loadGames update checks', () => {
     });
   });
 
+  it('keeps the installed channel when the catalog is offline', async () => {
+    store.useLauncherStore.setState({ games: [] });
+    vi.mocked(loadInstalledGames).mockResolvedValue([{ ...makeInstallation(), channel: 'alpha' }]);
+    await store.useLauncherStore.getState().loadGames();
+    expect(serviceCheckForUpdates).toHaveBeenCalledWith('game-1', 'alpha');
+  });
   it('checks installed games on every library load', async () => {
     await store.useLauncherStore.getState().loadGames();
 

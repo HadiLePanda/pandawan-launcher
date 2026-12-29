@@ -455,7 +455,7 @@ function mergeInstallations(games: Game[], installations: GameInstallation[]): G
     .map((i) => ({
       info: {
         id: i.game_id,
-        channel: 'stable',
+        channel: i.channel,
         name: i.game_id,
         description: '',
         developer: 'Pandawan Corp',
