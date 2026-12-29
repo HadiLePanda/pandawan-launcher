@@ -1,0 +1,85 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import '@/lib/i18n';
+import type { Game, NewsItem } from '@/types';
+import { GamePage } from './GamePage';
+
+const installed: Game = {
+  info: {
+    id: 'demo',
+    name: 'Demo',
+    channel: 'alpha',
+    version: '2.0.0-alpha.2',
+    description: '',
+    developer: '',
+    genre: [],
+    iconUrl: '',
+    bannerUrl: 'banner.png',
+    screenshots: [],
+    sizeBytes: 100,
+    releaseDate: '',
+    isAvailableOnThisPlatform: true,
+  },
+  installation: {
+    game_id: 'demo',
+    installed_version: '1.0.0-alpha.1',
+    installed_build: 3,
+    channel: 'alpha',
+    install_path: 'demo',
+    installed_files: {},
+    installed_at: '',
+    last_played: null,
+    total_playtime_seconds: 3240,
+    executable: 'demo.exe',
+  },
+  status: 'installed',
+  hasUpdate: false,
+};
+
+function render(game: Game, news: NewsItem[] = []) {
+  const action = vi.fn();
+  return renderToStaticMarkup(
+    <GamePage
+      game={game}
+      channel={game.info.channel}
+      catalogChannel="alpha"
+      news={news}
+      onPlay={action}
+      onClose={action}
+      onInstall={action}
+      onUpdate={action}
+      onCancel={action}
+      onVerify={action}
+      onUninstall={action}
+      onChannelChange={action}
+      onSelectNewsArticle={action}
+    />
+  );
+}
+
+describe('game page', () => {
+  it.each([
+    ['installed', 'Play'],
+    ['running', 'Close'],
+    ['updating', 'Cancel'],
+    ['downloading', 'Cancel'],
+  ] as const)('keeps local controls enabled while %s without a remote build', (status, label) => {
+    const html = render({
+      ...installed,
+      status,
+      info: { ...installed.info, isAvailableOnThisPlatform: false },
+    });
+    expect(html).toContain(label);
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*game-detail-play-btn/);
+  });
+  it('blocks a new installation without a platform build', () => {
+    const html = render({
+      ...installed,
+      status: 'not_installed',
+      installation: null,
+      info: { ...installed.info, isAvailableOnThisPlatform: false },
+    });
+    expect(html).toContain('Not available on this device');
+    expect(html).toMatch(/<button[^>]*disabled[^>]*game-detail-play-btn/);
+  });
+});

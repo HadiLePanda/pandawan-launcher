@@ -223,11 +223,11 @@ export function GamePage({
   const isDownloading = game.status === 'downloading' || game.status === 'updating';
   const isRunning = game.status === 'running';
   const isInstalled = game.status === 'installed';
-  const hasUpdate = game.hasUpdate;
+  const hasUpdate = game.hasUpdate && game.info.isAvailableOnThisPlatform;
   const showSize = game.status === 'not_installed';
-  // No build for this OS. The primary button becomes an inert explanation rather
-  // than an Install that would fail deep in the downloader.
-  const unavailable = !game.info.isAvailableOnThisPlatform;
+  // Remote availability only gates new transfers. Local controls must stay usable.
+  const unavailable =
+    !game.info.isAvailableOnThisPlatform && !isInstalled && !isRunning && !isDownloading;
 
   const gameNews = news.filter((item) => item.gameId === game.info.id);
   const hasGameNews = gameNews.length > 0;
@@ -250,11 +250,6 @@ export function GamePage({
     if (isDownloading) {
       return game.status === 'updating' ? t('gamePage.updating') : t('gamePage.installing');
     }
-    // Running is checked before installed on purpose. `isInstalled` is
-    // `status === 'installed'`, which is false while a game is running, so
-    // testing installed first fell through to "Install" - and the button was
-    // disabled because the game was running, producing a greyed-out "Install"
-    // for a game that was plainly open.
     if (isRunning) return t('gamePage.close');
     if (isInstalled) {
       if (hasUpdate) return t('gamePage.update');
@@ -352,7 +347,8 @@ export function GamePage({
               <button
                 type="button"
                 onClick={handlePrimaryClick}
-                disabled={unavailable || (isDownloading && !onCancel)}
+                disabled={unavailable || (isDownloading && !onCancel) || (isRunning && !onClose)}
+                aria-label={isDownloading && onCancel ? t('downloads.cancel') : undefined}
                 title={unavailableTitle()}
                 className={cn(
                   'game-detail-play-btn',
