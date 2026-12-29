@@ -18,8 +18,6 @@ async function svgToPng(svgPath, pngPath, size = 512) {
 }
 
 async function pngToIco(pngPath, icoPath) {
-  // sharp doesn't write ICO; use png-to-ico style manual assembly via PIL later
-  // For now, just copy the 256px PNG as the ICO source and note it needs conversion
   const img = sharp(pngPath);
   const sizes = [16, 32, 48, 64, 128, 256];
   const buffers = await Promise.all(
@@ -116,7 +114,8 @@ async function main() {
   await pngToIco(circlePng, path.join(ICONS_DIR, 'icon.ico'));
 
   // ICNS
-  await createIcns(circlePng, path.join(ICONS_DIR, 'icon.icns'));
+  await createIcns(circlePSvg, path.join(ICONS_DIR, 'icon.icns'));
+  fs.copyFileSync(circlePng, path.join(ROOT, 'public', 'logo-circle-p.png'));
 
   // Replace master icon.svg with Circle P
   fs.copyFileSync(circlePSvg, path.join(ICONS_DIR, 'icon.svg'));
