@@ -418,11 +418,11 @@ function App() {
     setHistory((prev) => nav.goForward(prev));
   }, []);
 
-  /** Leaving Games and coming back lands on the games surface actually left. */
+  /** Restore the selected game when returning from another section. */
   const goToView = useCallback((view: NavView) => {
     setHistory((prev) => {
       const live = nav.current(prev);
-      if (live.view === view) {
+      if (live.view === view && !live.article) {
         return nav.push(prev, { view, gameId: null, article: null });
       }
       const restored = view === 'games' ? nav.lastGamesEntry(prev) : null;

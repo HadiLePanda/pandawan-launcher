@@ -60,11 +60,11 @@ export function replaceEntry(history: NavHistory, entry: NavEntry): NavHistory {
   return { entries, index: history.index };
 }
 
-/** The most recent games entry at or before the cursor, or null if none was reached. */
+/** Restore the game selection. Only Back and Forward reopen articles. */
 export function lastGamesEntry(history: NavHistory): NavEntry | null {
   for (let i = history.index; i >= 0; i -= 1) {
     const entry = history.entries[i];
-    if (entry?.view === 'games') return entry;
+    if (entry?.view === 'games') return { ...entry, article: null };
   }
   return null;
 }

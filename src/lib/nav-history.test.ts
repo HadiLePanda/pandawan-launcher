@@ -8,6 +8,7 @@ import {
   goBack,
   goForward,
   initialHistory,
+  lastGamesEntry,
   push,
   replaceEntry,
   sameEntry,
@@ -155,4 +156,10 @@ it('only shows game shortcuts on the library and game pages', () => {
   expect(showsGamesBar(ARTICLE)).toBe(false);
   for (const view of ['news', 'store', 'downloads', 'notifications'] as const)
     expect(showsGamesBar({ ...GAME, view })).toBe(false);
+});
+
+it('returns to the game from another tab but keeps articles in back history', () => {
+  const history = push(push(initialHistory(GAME), ARTICLE), NEWS);
+  expect(lastGamesEntry(history)).toEqual(GAME);
+  expect(current(goBack(history))).toEqual(ARTICLE);
 });
