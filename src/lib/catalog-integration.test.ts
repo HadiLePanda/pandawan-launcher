@@ -2,10 +2,17 @@
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import * as http from 'http';
 
+const disk = vi.hoisted(() => new Map<string, string>());
+
 vi.mock('@tauri-apps/plugin-fs', () => ({
-  readTextFile: vi.fn(() => Promise.reject(new Error('No override file'))),
-  writeTextFile: vi.fn(),
-  BaseDirectory: { AppData: 'AppData', AppLocalData: 'AppLocalData' },
+  readTextFile: async (name: string) => {
+    if (!disk.has(name)) throw new Error('No such file');
+    return disk.get(name);
+  },
+  writeTextFile: async (name: string, body: string) => {
+    disk.set(name, body);
+  },
+  BaseDirectory: { AppLog: 'AppLog', AppData: 'AppData', AppLocalData: 'AppLocalData' },
 }));
 
 // Stands in for the Rust command that performs the real fetch. Delegating to
@@ -153,6 +160,8 @@ describe('catalog integration over HTTP', () => {
   });
 
   afterEach(() => {
+    disk.clear();
+    vi.useRealTimers();
     requests.length = 0;
     vi.unstubAllGlobals();
   });
@@ -170,6 +179,40 @@ describe('catalog integration over HTTP', () => {
       '/games/fixture-game/alpha/latest.json',
       '/games/fixture-game/alpha/latest.json.sig',
     ]);
+  });
+
+  it('restores the library and news after an offline restart with expired cache entries', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Windows NT 10.0' });
+    const startup = async () => {
+      const { loadCatalog } = await import('./catalog-service');
+      const { loadNews } = await import('./news-service');
+      return Promise.all([loadCatalog(), loadNews()]);
+    };
+    const [online, posts] = await startup();
+    expect(online.source).toBe('remote');
+    expect(online.games[0]?.isAvailableOnThisPlatform).toBe(true);
+    expect(posts).toHaveLength(1);
+
+    vi.resetModules();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.advanceTimersByTime(3600001);
+    const offlineFetch = vi.fn().mockRejectedValue(new Error('offline'));
+    vi.stubGlobal('fetch', offlineFetch);
+    const [offline, news] = await startup();
+    expect(offline.source).toBe('cache');
+    expect(offline.unreachable).toBe(true);
+    expect(offline.games).toMatchObject([
+      {
+        id: 'fixture-game',
+        channel: 'alpha',
+        version: MANIFEST.version,
+        isAvailableOnThisPlatform: true,
+        sizeBytes: 1024,
+      },
+    ]);
+    expect(news).toEqual(posts);
+    expect(offlineFetch).toHaveBeenCalledWith(origin + '/launcher/news.json');
+    expect(offlineFetch).not.toHaveBeenCalledWith('/news.json');
   });
 
   it('loads the remote catalog and resolves a versioned channel manifest', async () => {
