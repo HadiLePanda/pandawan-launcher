@@ -996,12 +996,12 @@ button.game-channel-badge:hover {
 }
 
 .game-detail-play-btn.action-green {
-  color: #07160d;
-  background: var(--action);
+  color: #fff;
+  background: #147742;
 }
 
 .game-detail-play-btn.action-green:hover:not(:disabled) {
-  background: var(--action-hover);
+  background: #10603c;
 }
 
 .game-detail-play-btn.action-blue {

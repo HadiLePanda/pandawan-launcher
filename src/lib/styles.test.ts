@@ -186,3 +186,15 @@ it('joins the selected tabs to the row below with aligned library columns', () =
   for (const selector of ['.games-bar-library', '.nav-library-column'])
     expect(values.get(selector + '/width')).toBe('var(--library-width)');
 });
+
+it('keeps white Play text readable on both green backgrounds', () => {
+  const css = postcss.parse(readFileSync(path.join(stylesDir, 'game-detail.css'), 'utf8'));
+  const backgrounds: string[] = [];
+  css.walkRules(/^\.game-detail-play-btn\.action-green/, (rule) => {
+    rule.walkDecls('background', (d) => {
+      backgrounds.push(d.value);
+    });
+    if (rule.selector.endsWith('.action-green')) expect(rule.toString()).toContain('color: #fff;');
+  });
+  expect(backgrounds).toEqual(['#147742', '#10603c']);
+});
