@@ -48,8 +48,6 @@
 }
 
 .news-article-header {
-  max-width: 46rem;
-  margin: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -57,16 +55,17 @@
 }
 
 .news-article-header-btn {
-  gap: 0.5rem;
-  padding: 0 0.75rem;
-  font-size: var(--text-sm);
-  height: 32px;
+  gap: 0.625rem;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  font-weight: var(--weight-medium);
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
-  color: var(--ink-muted);
-  background: transparent;
+  color: var(--ink-default);
+  background: var(--surface-default);
   border: 1px solid var(--border-default);
   cursor: pointer;
   transition:
@@ -106,9 +105,7 @@
 }
 
 .news-article-body {
-  max-width: 46rem;
   overflow-wrap: anywhere;
-  margin: 0 auto;
 }
 
 .news-article-game {
