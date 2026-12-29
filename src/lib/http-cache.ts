@@ -108,28 +108,37 @@ function commit(mutate: (current: Store) => Store): Promise<void> {
 export async function fetchCachedText(
   url: string,
   fetchText: (url: string) => Promise<string>,
-  refresh = false
+  refresh = false,
+  read: (text: string) => Promise<string> = async (text) => text
 ): Promise<string> {
   const current = await withCache(load);
   const entry = current[url];
 
   if (!refresh && entry && (isImmutable(url) || Date.now() - entry.fetchedAt < MAX_AGE_MS)) {
-    lastSource.set(url, 'cache');
-    return entry.body;
+    try {
+      const value = await read(entry.body);
+      lastSource.set(url, 'cache');
+      return value;
+    } catch {
+      // An invalid cache hit must not be reused as an offline fallback.
+      refresh = true;
+    }
   }
 
   try {
     const body = await fetchText(url);
+    const value = await read(body);
     lastSource.set(url, 'network');
     // Re-read inside the write queue: `current` was read before the network call
     // and would drop an entry another refresh landed in the meantime.
     await commit((disk) => ({ ...disk, [url]: { fetchedAt: Date.now(), body } }));
-    return body;
+    return value;
   } catch (err) {
     if (entry && !refresh) {
+      const value = await read(entry.body);
       logger.warn('Serving a cached copy after a failed read', { url, error: String(err) });
       lastSource.set(url, 'stale');
-      return entry.body;
+      return value;
     }
     throw err;
   }

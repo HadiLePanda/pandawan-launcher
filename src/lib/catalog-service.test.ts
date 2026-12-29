@@ -191,6 +191,26 @@ describe('catalog-service', () => {
       expect(manifest.channel).toBe('stable');
     });
 
+    it('repairs a cached signature mismatch and never caches a rejected refresh', async () => {
+      const url = 'https://cdn.example.com/games/test-game/stable/manifest.json';
+      const bad = {
+        status: 'error',
+        error: { code: 'ManifestUnsigned', details: 'invalid signature' },
+      };
+      const pair = JSON.stringify({ body: 'old', signature: 'wrong' });
+      (readTextFile as Mock).mockResolvedValueOnce(
+        JSON.stringify({ [url + '#signed']: { body: pair, fetchedAt: Date.now() } })
+      );
+      (commands.verifyManifestSignature as Mock).mockResolvedValueOnce(bad);
+      (commands.fetchRemoteText as Mock).mockResolvedValue(okBody(makeManifest()));
+      await service.fetchGameManifest(url);
+      expect(commands.fetchRemoteText).toHaveBeenCalledTimes(2);
+      expect(writeTextFile).toHaveBeenCalledTimes(1);
+      (commands.verifyManifestSignature as Mock).mockResolvedValueOnce(bad);
+      await expect(service.fetchGameManifest(url, true)).rejects.toThrow();
+      expect(writeTextFile).toHaveBeenCalledTimes(1);
+    });
+
     it('caches the manifest and its signature together, as one read', async () => {
       // The pair has to share one cache entry: cached separately they expire at different
       // instants, and the read that refreshed the manifest while serving the signature from

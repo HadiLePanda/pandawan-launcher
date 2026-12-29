@@ -65,16 +65,17 @@ export async function fetchRemoteText(url: string): Promise<string> {
  * that refreshed the document would check new bytes against an old signature.
  */
 async function fetchSigned(remoteUrl: string, refresh = false): Promise<string> {
-  const cached = await fetchCachedText(
+  return fetchCachedText(
     signedKey(remoteUrl),
     () => fetchSignedPair(remoteUrl),
-    refresh
+    refresh,
+    async (text) => {
+      const pair = parseSignedPair(text);
+      if (!pair) throw new Error(`Could not read ${remoteUrl} with its signature`);
+      unwrapResult(await commands.verifyManifestSignature(pair.body, pair.signature));
+      return pair.body;
+    }
   );
-  const pair = parseSignedPair(cached) ?? parseSignedPair(await fetchSignedPair(remoteUrl));
-  if (!pair) throw new Error(`Could not read ${remoteUrl} with its signature`);
-
-  unwrapResult(await commands.verifyManifestSignature(pair.body, pair.signature));
-  return pair.body;
 }
 
 /**
