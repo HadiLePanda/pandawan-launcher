@@ -460,13 +460,9 @@
   color: var(--ink-default);
 }
 
-.notifications-panel-actions {
-  display: flex;
-  gap: var(--space-1);
-}
-
 .notifications-panel-action {
-  width: 28px;
+  font-size: var(--text-xs);
+  padding-inline: 0.5rem;
   height: 28px;
   display: flex;
   align-items: center;
@@ -484,21 +480,6 @@
 .notifications-panel-action:hover {
   background: var(--surface-hover);
   color: var(--ink-default);
-}
-
-/* Once everything is read the same control clears the list, so it must stop
-   claiming to be a mail action. Two icons, one shown, is simpler than drawing an
-   X in CSS and it stays a real icon with a real accessible name. */
-.notifications-panel-action-clear-icon {
-  display: none;
-}
-
-.notifications-panel-action-adaptive[data-state='read'] .notifications-panel-action-read-icon {
-  display: none;
-}
-
-.notifications-panel-action-adaptive[data-state='read'] .notifications-panel-action-clear-icon {
-  display: block;
 }
 
 .notifications-panel-list {
@@ -539,15 +520,8 @@
 
 /* Unread is a left rule, not a border on all four sides, so the card keeps its
    borderless look while still saying something is new. */
-.notifications-panel-item-unread::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 2px;
-  border-radius: 999px;
-  background: var(--blue);
+.notifications-panel-item-unread {
+  background: var(--surface-hover);
 }
 
 .notifications-panel-item-body {

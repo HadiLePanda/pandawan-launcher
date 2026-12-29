@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bell, Mail, Trash2 } from 'lucide-react';
-import { cn, formatDate } from '@/lib/utils';
+import { Bell, Trash2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import type { LauncherNotification } from '@/lib/store';
 
 interface NotificationsPanelProps {
@@ -21,7 +21,7 @@ export function NotificationsPanel({
   onClearAll,
   onClose,
 }: NotificationsPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   // One button, two jobs, chosen by what is left to read. Mark-all-read and
   // clear-all were two permanently visible icons whose meaning depended on
@@ -59,33 +59,16 @@ export function NotificationsPanel({
     >
       <div className="notifications-panel-header">
         <span id="notifications-panel-title" className="notifications-panel-title">
-          {t('notificationsPanel.title')}
+          {t('notificationsPanel.title')} {unread > 0 && <span>({unread})</span>}
         </span>
         {notifications.length > 0 && (
-          <div className="notifications-panel-actions">
-            {/* Mark all read while there is anything to mark. Once everything is
-                        read the same control clears the list, and its icon becomes an
-                        bin so the button never shows one that disagrees with what
-                        pressing it does. */}
-            <button
-              type="button"
-              onClick={unread > 0 ? onMarkAllRead : onClearAll}
-              className="notifications-panel-action notifications-panel-action-adaptive"
-              title={
-                unread > 0 ? t('notificationsPanel.markAllRead') : t('notificationsPanel.clear')
-              }
-              aria-label={
-                unread > 0 ? t('notificationsPanel.markAllRead') : t('notificationsPanel.clear')
-              }
-              data-state={unread > 0 ? 'unread' : 'read'}
-            >
-              {unread > 0 ? (
-                <Mail className="w-4 h-4 notifications-panel-action-read-icon" />
-              ) : (
-                <Trash2 className="w-4 h-4 notifications-panel-action-clear-icon" />
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            className="notifications-panel-action"
+            onClick={unread ? onMarkAllRead : onClearAll}
+          >
+            {unread ? t('notificationsPanel.markAllRead') : t('notificationsPanel.clear')}
+          </button>
         )}
       </div>
 
@@ -103,14 +86,21 @@ export function NotificationsPanel({
                 'notifications-panel-item',
                 !n.read && 'notifications-panel-item-unread'
               )}
-              // Unread is a 2px blue border and nothing else, so it is invisible to
-              // anyone not distinguishing that blue. The word is the signal.
-              aria-label={!n.read ? `${n.title} - ${t('notificationsPanel.unread')}` : n.title}
             >
               <div className="notifications-panel-item-body">
-                <span className="notifications-panel-item-title">{n.title}</span>
+                <span className="notifications-panel-item-title">
+                  {n.title}{' '}
+                  {!n.read && (
+                    <small className="ml-1 opacity-80">{t('notificationsPanel.unread')}</small>
+                  )}
+                </span>
                 <span className="notifications-panel-item-text">{n.body}</span>
-                <span className="notifications-panel-item-date">{formatDate(n.date)}</span>
+                <time className="notifications-panel-item-date" dateTime={n.date}>
+                  {new Date(n.date).toLocaleString(i18n.language, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </time>
               </div>
               {/* Revealed on hover so a list stays quiet, but not
                   display:none: a keyboard user still has to reach it, and
