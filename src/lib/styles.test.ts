@@ -204,5 +204,5 @@ it('keeps white Play text readable on both green backgrounds', () => {
     });
     if (rule.selector.endsWith('.action-green')) expect(rule.toString()).toContain('color: #fff;');
   });
-  expect(backgrounds).toEqual(['#147742', '#10603c']);
+  expect(backgrounds).toEqual(['#008738', '#007631']);
 });
