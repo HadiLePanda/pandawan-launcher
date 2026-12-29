@@ -98,3 +98,7 @@ export function saveDraft(key: string, envelope: Omit<DraftEnvelope, 'savedAt'>)
 export function clearDraft(key: string): void {
   removeRaw(key);
 }
+
+export function buildSourceKey(gameId: string, channel: string): string {
+  return 'pandawan.build.' + JSON.stringify([gameId, channel]);
+}

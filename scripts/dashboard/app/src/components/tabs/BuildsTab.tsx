@@ -1,169 +1,72 @@
-/**
- * Publish another build of the selected game.
- *
- * The game and channel are locked to the selection - there is nothing to retype.
- *
- * The header is the ladder, in the Launcher releases panel's arrangement: the
- * channel, the version live on it, and each platform's version and build, so the
- * everyday question ("what is players' current build, and what is next?") is
- * answered before the form rather than assembled from it. The suggestion beside
- * the Version and Build controls is one click to apply.
- *
- * The prefill is the part worth reading. The version is suggested from what is
- * live and the build number from the highest counter any platform is on, both
- * using the numeric-per-component comparison rather than a string sort - a plain
- * sort puts 0.4.10 before 0.4.9 and would suggest republishing an existing
- * build. See suggestNextVersion / suggestNextBuild in @lib/version.
- *
- * Platform directories are left EMPTY on purpose. They describe local build
- * output and cannot be inferred; carrying the previous game's paths over would
- * publish this game's files from another game's folder.
- *
- * Publishing is a real upload, so dry run is the default: `--dry-run` generates
- * the manifest and reports what it would send, running the same validation and
- * comparison the real path does, and only the writes are gated behind unticking
- * Preview plus a confirm.
- */
+import { useState } from 'react';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-
-import { streamScript } from '@lib/api';
+import { buildPlan, readBuildSource, rememberBuildSource } from '@lib/build';
+import { usePublisherStream } from '@/panels/usePublisherStream';
 import { platformDot, platformHue } from '@lib/platform-hue';
 import { suggestNextBuild, suggestNextVersion } from '@lib/version';
-import { PLATFORMS } from '@/types/api';
+import { PLATFORMS, PLATFORM_NAMES } from '@/types/api';
 
-import { ActionRow, EmptyState, ErrorLine, Log } from '@components/ui';
-import { Button, Card, Field, TextInput } from '@/panels/ui';
+import { ActionRow, ErrorLine, Log } from '@components/ui';
+import { Button, Card, Field, Select, TextInput } from '@/panels/ui';
 
 import { Rung, Tally } from '@/panels/ladder';
 import type { GameTabProps } from './types';
 
-const PLATFORM_LABEL: Record<string, string> = {
-  windows: 'Windows',
-  macos: 'macOS',
-};
-
 export function BuildsTab({ gameId, channel, scope, onPublished }: GameTabProps) {
-  // Suggested from the scope on every render of the form's initial state, so
-  // switching games always recomputes. Applying the suggestion only when the
-  // field is empty would leave the number just used in place after a publish and
-  // offer the same version again.
-  const suggestedVersion = useMemo(() => suggestNextVersion(scope.version), [scope.version]);
-  const suggestedBuild = useMemo(
-    () => suggestNextBuild(Object.values(scope.latest)),
-    [scope.latest]
-  );
-
+  const suggestedVersion = suggestNextVersion(scope.version);
+  const suggestedBuild = suggestNextBuild(Object.values(scope.latest));
   const [version, setVersion] = useState(suggestedVersion);
-  const [buildNumber, setBuildNumber] = useState(
-    suggestedBuild === null ? '' : String(suggestedBuild)
+  const [buildNumber, setBuildNumber] = useState(String(suggestedBuild ?? 1));
+  // DetailPane remounts this form on every game or channel change.
+  const [source, setSource] = useState(() => readBuildSource(gameId, channel));
+  const [perPlatform, setPerPlatform] = useState(Boolean(source.windows || source.macos));
+  const [preview, setPreview] = useState<string | null>(null);
+  const [action, setAction] = useState<'preview' | 'publish'>('preview');
+  const [published, setPublished] = useState('');
+  const stream = usePublisherStream();
+  const { request, previewKey, hasFolder } = buildPlan(
+    gameId,
+    channel,
+    version,
+    buildNumber,
+    source,
+    perPlatform,
+    scope.latest
   );
-  const [executable, setExecutable] = useState(`${gameId}.exe`);
-  const [inputDir, setInputDir] = useState('');
-  const [platformDirs, setPlatformDirs] = useState<Record<string, string>>({
-    windows: '',
-    macos: '',
-  });
-  const [dryRun, setDryRun] = useState(true);
-  const [log, setLog] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
+  const ready = preview === previewKey;
+  const missing = !hasFolder
+    ? 'Enter a build folder.'
+    : !request.version || !request.executable || !/^\d+$/.test(request.buildNumber)
+      ? 'Enter a version, numeric build number and executable.'
+      : '';
+  const status = published ? 'Published ' + published : ready ? 'Preview passed' : missing;
 
-  /**
-   * Reset the form when the SELECTION changes, not just on mount.
-   *
-   * All the fields are set in one effect rather than at their declarations, so
-   * the form cannot paint halfway between the old game's version and the new
-   * one - a mixed pair that never existed in the data. The reset guard is the
-   * other half: without it the effect also ran when `suggestedVersion` changed
-   * after a publish, which would wipe whatever the operator was mid-way through.
-   */
-  const selection = `${gameId} ${channel}`;
-  const resetRef = useRef(selection);
-  useEffect(() => {
-    if (resetRef.current === selection) return;
-    resetRef.current = selection;
-    setVersion(suggestedVersion);
-    setBuildNumber(suggestedBuild === null ? '' : String(suggestedBuild));
-    setExecutable(`${gameId}.exe`);
-    // Platform directories describe local build output and cannot be inferred.
-    setPlatformDirs({ windows: '', macos: '' });
-    setInputDir('');
-    // A new selection must not inherit an armed real publish.
-    setDryRun(true);
-    setLog('');
-    setError(null);
-  }, [selection, suggestedVersion, suggestedBuild, gameId]);
-
-  const missing: string[] = [];
-  if (!version.trim()) missing.push('a version');
-  if (!buildNumber.trim()) missing.push('a build number');
-  if (!executable.trim()) missing.push('an executable name');
-  const hasPlatforms = PLATFORMS.some((p) => platformDirs[p]?.trim());
-  if (!inputDir.trim() && !hasPlatforms) {
-    missing.push('an input directory or at least one platform directory');
-  }
-
-  // The manifest key this publish would write, shown beside the button so the
-  // target is on screen before the press rather than in the log after it.
-  const target = `games/${gameId}/${channel}/${version.trim() || '…'}/manifest.json`;
-
-  const publish = async () => {
-    if (missing.length) return;
-
+  async function run(dryRun: boolean) {
+    if (stream.busy || missing || (!dryRun && !ready)) return;
+    const summary = `${gameId} ${request.version} (#${request.buildNumber})`;
     if (
       !dryRun &&
-      !window.confirm(
-        `Publish ${gameId} ${version.trim()} (build ${buildNumber.trim()}) to ${channel}? ` +
-          'Players will be offered this build immediately.'
-      )
-    ) {
+      !window.confirm(`Publish ${summary} to ${channel}?\nPlayers will see this build immediately.`)
+    )
+      return;
+
+    setAction(dryRun ? 'preview' : 'publish');
+    setPreview(null);
+    setPublished('');
+    const code = await stream.start('/api/publish', { ...request, dryRun });
+    if (code !== 0) return;
+    if (dryRun) {
+      rememberBuildSource(request);
+      setPreview(previewKey);
       return;
     }
+    setPublished(summary);
+    setVersion(suggestNextVersion(request.version));
+    setBuildNumber(String(Math.max(suggestedBuild ?? 1, Number(request.buildNumber) + 1)));
+    onPublished();
+  }
 
-    setRunning(true);
-    setError(null);
-    setLog('');
-
-    // Fields, not an argument list: the server assembles the flags, so a value that begins
-    // with `--` cannot arrive as one.
-    const platforms: Record<string, string> = {};
-    for (const platform of PLATFORMS) {
-      const dir = platformDirs[platform]?.trim();
-      if (dir) platforms[platform] = dir;
-    }
-
-    const code = await streamScript(
-      '/api/publish',
-      {
-        gameId,
-        channel,
-        version: version.trim(),
-        buildNumber: buildNumber.trim(),
-        executable: executable.trim(),
-        inputDir: inputDir.trim(),
-        platforms,
-        dryRun,
-      },
-      (chunk) => setLog((prev) => prev + chunk)
-    );
-    setRunning(false);
-    if (code !== 0) {
-      setError(`publish-game exited with code ${code}. Nothing was published.`);
-      return;
-    }
-    // A preview leaves the form alone; only a real publish re-reads the bucket.
-    if (!dryRun) onPublished();
-  };
-
-  const platforms = Object.entries(scope.latest);
-
-  // The game header above already lists every platform's version and build, so a
-  // rung here is only worth the ink when it DISAGREES with the channel's live
-  // version - a platform left behind by a partial publish is the exception, and
-  // that is the case the operator needs to see. Repeating the identical rungs
-  // 20px below themselves is the nesting this page is being cleaned of.
-  const diverged = platforms.filter(
+  const diverged = Object.entries(scope.latest).filter(
     ([, entry]) => scope.version && entry.version !== scope.version
   );
 
@@ -191,13 +94,14 @@ export function BuildsTab({ gameId, channel, scope, onPublished }: GameTabProps)
         {suggestedBuild !== null ? <Tally value={suggestedBuild} label="next build" /> : null}
       </header>
 
-      {!scope.version && !platforms.length ? (
-        <EmptyState title="Nothing is published on this channel yet">
-          CI decides the first version number - type it in and publish the first build.
-        </EmptyState>
-      ) : null}
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <fieldset
+        className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2"
+        disabled={stream.busy}
+        onChange={() => {
+          setPreview(null);
+          setPublished('');
+        }}
+      >
         <Field
           label="Version"
           required
@@ -254,82 +158,79 @@ export function BuildsTab({ gameId, channel, scope, onPublished }: GameTabProps)
           <TextInput
             id="build-executable"
             className="font-mono"
-            value={executable}
+            value={source.executable}
             placeholder={`${gameId}.exe`}
-            onChange={(event) => setExecutable(event.target.value)}
+            onChange={(event) => setSource({ ...source, executable: event.target.value })}
           />
         </Field>
 
-        <Field label="Input directory" htmlFor="build-input">
-          <TextInput
-            id="build-input"
-            className="font-mono"
-            disabled={hasPlatforms}
-            value={inputDir}
-            placeholder="C:\\Builds\\out"
-            onChange={(event) => setInputDir(event.target.value)}
-          />
+        <Field label="Build layout" htmlFor="build-layout">
+          <Select
+            id="build-layout"
+            value={perPlatform ? 'platforms' : 'single'}
+            onChange={(event) => setPerPlatform(event.target.value === 'platforms')}
+          >
+            <option value="single">One Windows folder</option>
+            <option value="platforms">Separate platform folders</option>
+          </Select>
         </Field>
-      </div>
-
-      {/* The platform group is a set-in from the fields above it, so it is
-          recessed and inset rather than carrying another full-weight panel. */}
-      <fieldset className="mt-4 rounded-sm border border-edge bg-black/20 px-4 py-3">
-        <legend className="px-2 text-[12px] text-ink-muted">Platform directories</legend>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {PLATFORMS.map((platform) => (
+        {perPlatform ? (
+          PLATFORMS.map((platform) => (
             <Field
               key={platform}
-              label={PLATFORM_LABEL[platform] ?? platform}
-              htmlFor={`build-${platform}`}
+              label={PLATFORM_NAMES[platform] + ' folder'}
+              htmlFor={'build-' + platform}
             >
               <TextInput
-                id={`build-${platform}`}
+                id={'build-' + platform}
                 className="font-mono"
-                disabled={Boolean(inputDir.trim())}
-                value={platformDirs[platform] ?? ''}
-                placeholder="(unused)"
-                onChange={(event) =>
-                  setPlatformDirs((prev) => ({ ...prev, [platform]: event.target.value }))
-                }
+                value={source[platform]}
+                placeholder="Leave blank to skip"
+                onChange={(event) => setSource({ ...source, [platform]: event.target.value })}
               />
             </Field>
-          ))}
-        </div>
+          ))
+        ) : (
+          <div className="sm:col-span-2">
+            <Field label="Build folder" htmlFor="build-input" required>
+              <TextInput
+                id="build-input"
+                className="font-mono"
+                value={source.inputDir}
+                placeholder="C:\Builds\Windows"
+                onChange={(event) => setSource({ ...source, inputDir: event.target.value })}
+              />
+            </Field>
+          </div>
+        )}
       </fieldset>
 
-      {missing.length > 0 && !running ? (
-        <p className="mt-3 text-[12px] text-ink-subtle">Still needed: {missing.join(', ')}.</p>
+      {stream.verdict.state === 'failed' || stream.verdict.state === 'stopped' ? (
+        <ErrorLine>Run incomplete. Check the log and refresh before retrying.</ErrorLine>
       ) : null}
 
-      {error ? <ErrorLine>{error}</ErrorLine> : null}
-
       <ActionRow>
-        <label className="mr-auto flex cursor-pointer flex-row items-center gap-2 text-[12px] text-ink-subtle">
-          <input
-            type="checkbox"
-            checked={dryRun}
-            onChange={(event) => setDryRun(event.target.checked)}
-            className="size-[15px] accent-[var(--color-warn)]"
-          />
-          Preview only (dry run)
-        </label>
-        {/* The value the action produces, so the target is on screen before the
-            button is pressed rather than in the log after it. */}
-        <code className="mr-2 truncate font-mono text-[11px]" title={target}>
-          {target}
-        </code>
+        <span role="status" className="mr-auto text-xs text-ink-muted">
+          {status}
+        </span>
         <Button
-          variant="primary"
-          onClick={() => void publish()}
-          busy={running}
-          disabled={missing.length > 0 || running}
+          variant={ready ? 'secondary' : 'primary'}
+          onClick={() => void run(true)}
+          busy={stream.busy && action === 'preview'}
+          disabled={Boolean(missing) || stream.busy}
         >
-          {dryRun ? 'Preview build' : 'Publish build'}
+          Preview build
+        </Button>
+        <Button
+          variant={ready ? 'primary' : 'secondary'}
+          onClick={() => void run(false)}
+          busy={stream.busy && action === 'publish'}
+          disabled={!ready || stream.busy}
+        >
+          Publish to {channel}
         </Button>
       </ActionRow>
-
-      {log ? <Log lines={log} /> : null}
+      {stream.log ? <Log lines={stream.log} /> : null}
     </Card>
   );
 }

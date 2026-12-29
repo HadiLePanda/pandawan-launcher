@@ -98,10 +98,10 @@ and the build folder; everything else is derived.
   `versions.sort()` puts `0.4.9` after `0.4.10`; that shipped as a visible bug and
   the bug recurred in a second place. One shared helper backs both the card and the
   suggester.
-- platform directories describe local build output and cannot be inferred, so
-  switching games must **clear** them — carrying the previous game's paths over
-  publishes this game's files from another game's folder.
-- the executable name follows the game id by convention (`<gameId>.exe`).
+- the executable defaults to `<gameId>.exe`. A successful preview saves the
+  executable and active folders in this browser for that game and channel.
+- only the previewed inputs can be published. A change to the live build or
+  the form requires a new preview. Publication requires confirmation by name.
 
 ## Visual language
 
