@@ -39,8 +39,8 @@ import {
   sendNotification,
 } from '@tauri-apps/plugin-notification';
 import { logger } from '@/lib/logger';
-import { loadCatalog as loadCatalogService } from '@/lib/catalog-service';
-import { startCatalogPoll } from '@/lib/cdn';
+import { fetchRemoteCatalog } from '@/lib/catalog-service';
+import { CdnUrl, startCatalogPoll } from '@/lib/cdn';
 import * as nav from '@/lib/nav-history';
 import type { NavEntry, NavView } from '@/lib/nav-history';
 import { applyLanguage } from '@/lib/i18n';
@@ -158,8 +158,10 @@ function App() {
 
     const init = async () => {
       await loadSettings();
+      if (cancelled) return;
+      void loadNews();
       await loadCatalog();
-      await loadNews();
+      if (cancelled) return;
       await loadGames();
 
       const elapsed = Date.now() - startTime;
@@ -210,11 +212,9 @@ function App() {
   // status change, which discarded the fingerprint baseline mid-transfer and
   // made the next tick report the content the launcher already shows as new.
   useEffect(() => {
+    if (!catalogSource) return;
     const handle = startCatalogPoll({
-      loadCatalog: async () => {
-        const { catalog } = await loadCatalogService();
-        return { catalog };
-      },
+      loadCatalog: async () => ({ catalog: await fetchRemoteCatalog(CdnUrl.catalog()) }),
       onChange: () => setIsCatalogStale(true),
       isBusy: () => {
         const { activeDownloads, games } = useLauncherStore.getState();
@@ -222,7 +222,7 @@ function App() {
       },
     });
     return () => handle.stop();
-  }, []);
+  }, [catalogSource]);
 
   // The flag is only meaningful until the user acts on it: either they refresh
   // and get the new content, or they keep working. Clearing it on view change
