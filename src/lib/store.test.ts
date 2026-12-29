@@ -23,6 +23,7 @@ vi.mock('./game-service', () => ({
   checkForUpdates: vi.fn(),
   loadInstallation: vi.fn(),
   loadInstalledGames: vi.fn(),
+  uninstallGame: vi.fn(),
   pendingUpdate: vi.fn(),
   launchGame: vi.fn(),
   patchGame: vi.fn(),
@@ -243,6 +244,29 @@ describe('store loadGames update checks', () => {
       games: [makeGame()],
       settings: makeSettings(),
     });
+  });
+
+  it('clears installation data on uninstall and ignores a late update check', async () => {
+    const get = store.useLauncherStore.getState;
+    store.useLauncherStore.setState({
+      games: [makeGame({ installation: makeInstallation(), hasUpdate: true })],
+    });
+    let finish!: (available: boolean) => void;
+    vi.mocked(serviceCheckForUpdates).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const pending = get().checkForUpdates('game-1', 'stable');
+    await get().uninstallGame('game-1');
+    finish(true);
+    await pending;
+    expect(get().games[0]).toMatchObject({
+      status: 'not_installed',
+      installation: null,
+      hasUpdate: false,
+    });
+    expect(notifyUpdateAvailable).not.toHaveBeenCalled();
   });
 
   it('keeps local games through an empty catalog retry without duplicating them on reconnect', async () => {

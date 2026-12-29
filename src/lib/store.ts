@@ -184,9 +184,12 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
 
   updateGameStatus: (gameId, status, installation) => {
     set((state) => ({
-      games: state.games.map((g) =>
-        g.info.id === gameId ? { ...g, status, installation: installation ?? g.installation } : g
-      ),
+      games: state.games.map((g) => {
+        if (g.info.id !== gameId) return g;
+        if (status === 'not_installed')
+          return { ...g, status, installation: null, hasUpdate: false };
+        return { ...g, status, installation: installation ?? g.installation };
+      }),
     }));
   },
 
@@ -372,7 +375,7 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
     const { updateGameStatus } = get();
     try {
       await gameService.uninstallGame(gameId);
-      updateGameStatus(gameId, 'not_installed', undefined);
+      updateGameStatus(gameId, 'not_installed');
     } catch (err) {
       handleStoreError(err, set, 'uninstallGame');
     }
@@ -579,10 +582,11 @@ async function runPatchFlow(
 // (false -> true transition only, to avoid repeat notifications on refresh).
 function setGameHasUpdate(get: GetState, set: SetState, gameId: string, hasUpdate: boolean) {
   const previous = get().games.find((g) => g.info.id === gameId);
+  if (!previous || previous.status === 'not_installed') return;
   set((state) => ({
     games: state.games.map((g) => (g.info.id === gameId ? { ...g, hasUpdate } : g)),
   }));
-  if (hasUpdate && previous && !previous.hasUpdate) {
+  if (hasUpdate && !previous.hasUpdate) {
     const enabled = get().settings?.notifyGameUpdates ?? true;
     void notifyUpdateAvailable(previous.info.name, enabled);
     get().pushNotification({
