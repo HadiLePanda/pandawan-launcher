@@ -41,6 +41,13 @@ const MAX_LOG_FILE_BYTES = 1024 * 1024;
 const logFileOptions = { baseDir: BaseDirectory.AppLog } as const;
 
 let logDirEnsured = false;
+
+export async function ensureLogDirectory() {
+  if (!logDirEnsured) {
+    await mkdir('.', { ...logFileOptions, recursive: true });
+    logDirEnsured = true;
+  }
+}
 let fileWriteQueue: Promise<void> = Promise.resolve();
 
 /**
@@ -50,10 +57,7 @@ let fileWriteQueue: Promise<void> = Promise.resolve();
  * Exported for tests; app code should go through `logger`.
  */
 export async function appendEntryToLogFile(entry: LogEntry): Promise<void> {
-  if (!logDirEnsured) {
-    await mkdir('.', { ...logFileOptions, recursive: true });
-    logDirEnsured = true;
-  }
+  await ensureLogDirectory();
 
   if (await exists(LOG_FILE_NAME, logFileOptions)) {
     const info = await stat(LOG_FILE_NAME, logFileOptions);

@@ -10,7 +10,7 @@
 
 import { readTextFile, writeTextFile, BaseDirectory } from '@tauri-apps/plugin-fs';
 
-import { logger } from './logger';
+import { ensureLogDirectory, logger } from './logger';
 
 const CACHE_FILE = 'http-cache.json';
 const MAX_AGE_MS = 60 * 60 * 1000;
@@ -90,6 +90,7 @@ function commit(mutate: (current: Store) => Store): Promise<void> {
       // Pruned on every write, so the file is bounded by the next commit after
       // it grows past the cap rather than by a maintenance pass nobody runs.
       const merged = pruneCache(mutate(await load()));
+      await ensureLogDirectory();
       await writeTextFile(CACHE_FILE, JSON.stringify(merged), { baseDir: BaseDirectory.AppLog });
     } catch (err) {
       // The cache is an optimisation: losing it costs a refetch, never correctness.

@@ -7,6 +7,7 @@ import { resolveUnavailableGameInfo } from './cdn';
 import type { CatalogGameEntry } from '@/types';
 
 vi.mock('@tauri-apps/plugin-fs', () => ({
+  mkdir: vi.fn(),
   readTextFile: vi.fn(),
   writeTextFile: vi.fn(),
   BaseDirectory: { AppData: 'AppData' },

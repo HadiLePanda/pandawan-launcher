@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { writeTextFile } from '@tauri-apps/plugin-fs';
+import { mkdir, writeTextFile } from '@tauri-apps/plugin-fs';
 import { loadNews } from './news-service';
 import { fetchRemoteText } from './catalog-service';
 
@@ -9,6 +9,7 @@ vi.mock('./catalog-service', () => ({ fetchRemoteText: vi.fn() }));
 const files = vi.hoisted(() => new Map<string, string>());
 
 vi.mock('@tauri-apps/plugin-fs', () => ({
+  mkdir: vi.fn(),
   BaseDirectory: { AppLog: 'AppLog' },
   readTextFile: vi.fn(async (name: string) => {
     const body = files.get(name);
@@ -25,6 +26,13 @@ import { clearCache, fetchCachedText, isImmutable, lastReadSource, pruneCache } 
 const MUTABLE = 'https://cdn.test/games/example-game/alpha/manifest.json';
 const VERSIONED = 'https://cdn.test/games/example-game/alpha/0.4.0-alpha.1/manifest.json';
 const CATALOG = 'https://cdn.test/launcher/catalog.json';
+
+it('creates the log directory before the first cache write on a clean install', async () => {
+  await fetchCachedText(CATALOG, async () => 'fresh');
+  expect(mkdir).toHaveBeenCalledWith('.', { baseDir: 'AppLog', recursive: true });
+  expect(mkdir).toHaveBeenCalledBefore(vi.mocked(writeTextFile));
+  expect(files.size).toBe(1);
+});
 
 describe('http cache', () => {
   beforeEach(async () => {

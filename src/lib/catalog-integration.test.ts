@@ -5,6 +5,7 @@ import * as http from 'http';
 const disk = vi.hoisted(() => new Map<string, string>());
 
 vi.mock('@tauri-apps/plugin-fs', () => ({
+  mkdir: vi.fn(),
   readTextFile: async (name: string) => {
     if (!disk.has(name)) throw new Error('No such file');
     return disk.get(name);
