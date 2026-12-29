@@ -320,7 +320,7 @@ impl DownloadManager {
             }
         }
 
-        if let Some(ref s) = stats {
+        if let Some(s) = stats {
             s.increment_completed();
         }
 
