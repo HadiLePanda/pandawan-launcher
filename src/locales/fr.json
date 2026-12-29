@@ -68,7 +68,6 @@
       "title": "Canal"
     },
     "close": "Fermer",
-    "developer": "Développeur",
     "gameInfo": "Infos du jeu",
     "install": "Installer",
     "installing": "Installation",
@@ -92,7 +91,8 @@
     "screenshots": "Captures d'écran",
     "viewScreenshot": "Voir la capture",
     "previousScreenshot": "Capture précédente",
-    "nextScreenshot": "Capture suivante"
+    "nextScreenshot": "Capture suivante",
+    "onlyChannel": "Un seul canal est disponible"
   },
   "gamesHome": {
     "unknownGenre": "Genre inconnu",

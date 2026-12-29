@@ -326,7 +326,9 @@ export function GamePage({
                     <ChevronDown size={14} aria-hidden="true" />
                   </button>
                 ) : (
-                  <span className="game-channel-badge">{channelName}</span>
+                  <span title={t('gamePage.onlyChannel')} className="game-channel-badge">
+                    {channelName}
+                  </span>
                 )}
                 {canChoose && isChannelOpen && (
                   <ChannelPicker
@@ -638,13 +640,24 @@ export function GameDetailsModal({
                 </div>
               )}
 
-              <p className="game-page-desc selectable">{game.info.description}</p>
+              {game.info.description && (
+                <p className="game-page-desc selectable">{game.info.description}</p>
+              )}
 
               <div className="game-info-grid">
                 <InfoRow label={t('gamePage.version')} value={buildLabel} />
                 <InfoRow label={t('gamePage.size')} value={formatBytes(game.info.sizeBytes)} />
-                <InfoRow label={t('gamePage.developer')} value={game.info.developer} />
-                {game.info.supportedPlatforms && (
+                <InfoRow
+                  label={t('gamePage.channelMenu.title')}
+                  value={game.installation?.channel ?? game.info.channel}
+                />
+                {game.installation && (
+                  <InfoRow
+                    label={t('gamePage.playtimeLabel')}
+                    value={formatPlaytime(game.installation.total_playtime_seconds)}
+                  />
+                )}
+                {!!game.info.supportedPlatforms?.length && (
                   <InfoRow
                     label={t('gamePage.platforms')}
                     value={game.info.supportedPlatforms.join(', ')}

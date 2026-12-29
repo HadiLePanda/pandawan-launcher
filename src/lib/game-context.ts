@@ -32,7 +32,8 @@ export function deriveMenuItems(game: Game): GameContextMenuItem[] {
     items.push({ id: 'verify' });
   }
 
-  items.push({ id: 'patchNotes' }, { id: 'gameInfo' });
+  if (game.info.patchNotes?.some((note) => note.notes.length)) items.push({ id: 'patchNotes' });
+  items.push({ id: 'gameInfo' });
 
   if (isInstalled) {
     items.push({ id: 'uninstall', danger: true });

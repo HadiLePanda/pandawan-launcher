@@ -178,3 +178,10 @@ it('asks before showing scan progress and lists every problem afterwards', () =>
   expect(done).toContain('last.dll');
   expect(done).not.toContain('Cancel');
 });
+
+it('explains the single channel badge and offers a picker for multiple channels', () => {
+  expect(render(installed)).toContain('Only one channel');
+  expect(
+    render({ ...installed, info: { ...installed.info, availableChannels: ['alpha', 'beta'] } })
+  ).not.toContain('Only one channel');
+});

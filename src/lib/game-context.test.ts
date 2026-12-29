@@ -30,12 +30,13 @@ describe('deriveMenuItems', () => {
   // the same action as two different choices.
   it('installed game shows verify, patch notes, info, uninstall', () => {
     const game = makeGame('installed');
+    game.info.patchNotes = [{ version: '1', date: '', notes: ['Fix'] }];
     expect(ids(deriveMenuItems(game))).toEqual(['verify', 'patchNotes', 'gameInfo', 'uninstall']);
   });
 
-  it('not installed game shows patch notes and info only', () => {
+  it('omits patch notes when none exist', () => {
     const game = makeGame('not_installed');
-    expect(ids(deriveMenuItems(game))).toEqual(['patchNotes', 'gameInfo']);
+    expect(ids(deriveMenuItems(game))).toEqual(['gameInfo']);
   });
 
   it('never offers play, install or game news', () => {
