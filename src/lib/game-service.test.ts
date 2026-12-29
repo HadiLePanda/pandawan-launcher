@@ -4,6 +4,8 @@ import { checkForUpdates, verifyGame } from './game-service';
 import { resolveManifestForPlatform } from './catalog-service';
 import type { GameManifest } from '@/types';
 
+vi.mock('@tauri-apps/api/core', () => ({ Channel: class {} }));
+
 vi.mock('./commands', () => ({
   commands: {
     getGameInstallation: vi.fn(),
@@ -57,6 +59,7 @@ const multiPlatformManifest = (): GameManifest =>
 
 beforeEach(() => {
   checkGameUpdate.mockReset();
+  vi.clearAllMocks();
   resolveManifest.mockReset();
   // unwrapResult expects the discriminated union the bindings return.
   checkGameUpdate.mockResolvedValue({ status: 'ok', data: true });
@@ -125,3 +128,29 @@ it.each([{ installed_build: 149 }, { installed_version: '0.3.0' }, { channel: 'b
     expect(commands.verifyGame).not.toHaveBeenCalled();
   }
 );
+
+it('checks the installed platform files and forwards progress for a matching build', async () => {
+  (commands.getGameInstallation as Mock).mockResolvedValue({
+    status: 'ok',
+    data: {
+      installed_version: '0.4.0',
+      installed_build: 150,
+      channel: 'stable',
+      install_path: 'demo',
+    },
+  });
+  const data = { is_valid: true, valid_files: 2, missing_files: [], invalid_files: [] };
+  const progress = vi.fn();
+  const row = { path: 'Example Game.exe', total: 2, invalid: 0, missing: 0 };
+  (commands.verifyGame as Mock).mockImplementation(async (_manifest, _path, channel) => {
+    channel.onmessage(row);
+    return { status: 'ok', data };
+  });
+  await expect(verifyGame('example-game', 'stable', progress)).resolves.toEqual(data);
+  expect(commands.verifyGame).toHaveBeenCalledWith(
+    expect.objectContaining({ files: multiPlatformManifest().platforms?.windows?.files }),
+    'demo',
+    expect.anything()
+  );
+  expect(progress).toHaveBeenCalledWith(row);
+});
