@@ -105,7 +105,7 @@ function App() {
     refreshUpdateStatus,
     loadCatalog,
     loadNews,
-    loadGames,
+    loadLibrary,
     loadSettings,
     clearError,
     settings,
@@ -165,9 +165,8 @@ function App() {
       await loadSettings();
       if (cancelled) return;
       void loadNews();
-      await loadCatalog();
+      await loadLibrary();
       if (cancelled) return;
-      await loadGames();
 
       const elapsed = Date.now() - startTime;
       const remaining = Math.max(0, MIN_LOADING_MS - elapsed);

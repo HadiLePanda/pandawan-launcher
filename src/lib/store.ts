@@ -100,6 +100,7 @@ interface LauncherState {
   // Async actions
   loadCatalog: () => Promise<void>;
   loadNews: () => Promise<void>;
+  loadLibrary: () => Promise<void>;
   loadGames: () => Promise<void>;
   loadSettings: () => Promise<void>;
   installGame: (gameId: string, channel: string) => Promise<void>;
@@ -298,6 +299,7 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
           catalogUnreachable: !!unreachable,
         };
       });
+      gameService.rememberSupportedPlatforms(get().games.map((game) => game.info));
     } catch (err) {
       handleStoreError(err, set, 'loadCatalog');
       set({ catalogSource: null, catalogUnreachable: true });
@@ -313,6 +315,12 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
     }
   },
 
+  loadLibrary: async () => {
+    const catalog = get().loadCatalog();
+    await get().loadGames();
+    if (!get().games.length) await catalog;
+  },
+
   loadGames: async () => {
     set({ error: null });
     try {
@@ -321,7 +329,7 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
       // The install path needs each game's declared platforms to judge a flat,
       // pre-platform manifest. Cached here rather than re-fetched per install.
       gameService.rememberSupportedPlatforms(get().games.map((g) => g.info));
-      await get().refreshUpdateStatus();
+      void get().refreshUpdateStatus();
     } catch (err) {
       handleStoreError(err, set, 'loadGames');
     }
@@ -400,12 +408,16 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
         try {
           // The player's channel override decides which manifest this install
           // follows, so checking the catalog channel reports the wrong build.
-          const hasUpdate = await gameService.checkForUpdates(
-            g.info.id,
-            get().channelFor(g.info.id, g.info.channel)
-          );
-          if (get().games.find((current) => current.info.id === g.info.id) === g)
+          const channel = get().channelFor(g.info.id, g.info.channel);
+          const hasUpdate = await gameService.checkForUpdates(g.info.id, channel);
+          const current = get().games.find((game) => game.info.id === g.info.id);
+          if (
+            current?.status === 'installed' &&
+            current.installation === g.installation &&
+            get().channelFor(g.info.id, current.info.channel) === channel
+          ) {
             setGameHasUpdate(get, set, g.info.id, hasUpdate);
+          }
         } catch (err) {
           logger.warn('Update check failed', { gameId: g.info.id, error: String(err) });
         }

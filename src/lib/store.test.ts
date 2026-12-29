@@ -269,6 +269,35 @@ describe('store loadGames update checks', () => {
     expect(notifyUpdateAvailable).not.toHaveBeenCalled();
   });
 
+  it('opens installed games before slow catalog and update checks finish', async () => {
+    const get = store.useLauncherStore.getState;
+    store.useLauncherStore.setState({ games: [] });
+    let finishCatalog!: () => void;
+    let finishCheck!: () => void;
+    vi.mocked(loadCatalog).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishCatalog = () =>
+          resolve({
+            games: [makeGameInfo()],
+            catalog: { schemaVersion: '1', games: [], lastUpdated: '' },
+            source: 'remote',
+          });
+      })
+    );
+    vi.mocked(serviceCheckForUpdates).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishCheck = () => resolve(true);
+      })
+    );
+    await get().loadLibrary();
+    expect(get().games[0]).toMatchObject({ status: 'installed', installation: makeInstallation() });
+    finishCatalog();
+    await vi.waitFor(() => expect(get().games[0]?.info.name).toBe('Example Game'));
+    finishCheck();
+    await vi.waitFor(() => expect(get().games[0]?.hasUpdate).toBe(true));
+    expect(get().games).toHaveLength(1);
+  });
+
   it('keeps local games through an empty catalog retry without duplicating them on reconnect', async () => {
     const running = makeGame({ installation: makeInstallation(), status: 'running' });
     store.useLauncherStore.setState({
