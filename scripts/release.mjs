@@ -90,7 +90,7 @@ if (dryRun) {
   console.log(`Would run: git push`);
   console.log(`Would run: git tag ${tag}`);
   console.log(`Would run: git push origin ${tag}`);
-  process.exit(0);
+  process.exit(checks.ok ? 0 : 1);
 }
 
 // The push is the one step that can fail for a reason outside this repository - an
