@@ -20,9 +20,10 @@ describe('exitCodeFromDone', () => {
     expect(exitCodeFromDone('{"ok":false,"error":"upload failed"}')).toBe(1);
   });
 
-  it('treats an empty or malformed frame as success, matching the old behaviour', () => {
-    expect(exitCodeFromDone('')).toBe(0);
-    expect(exitCodeFromDone('not json')).toBe(0);
-    expect(exitCodeFromDone('null')).toBe(0);
-  });
+  it.each(['', 'not json', 'null', '{}', '{"code":null}', '{"code":0,"ok":false}', '{"code":"0"}'])(
+    'rejects ambiguous completion: %s',
+    (data) => {
+      expect(exitCodeFromDone(data)).not.toBe(0);
+    }
+  );
 });

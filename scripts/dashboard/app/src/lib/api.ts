@@ -41,10 +41,10 @@ export function exitCodeFromDone(data: string): number {
   try {
     const parsed = JSON.parse(data) as { code?: unknown; ok?: unknown } | null;
     const code = parsed?.code;
-    if (Number.isFinite(Number(code))) return Number(code);
-    return parsed?.ok === false ? 1 : 0;
+    if (typeof code !== 'number' || !Number.isInteger(code)) return 1;
+    return code === 0 && parsed?.ok === false ? 1 : code;
   } catch {
-    return 0;
+    return 1;
   }
 }
 
@@ -196,12 +196,13 @@ export async function streamScript(
 
   const contentType = String(res.headers.get('content-type') ?? '');
 
-  if (!contentType.includes('text/event-stream')) {
+  if (!res.ok || !contentType.includes('text/event-stream')) {
     const text = (await res.text()).trim();
     if (text) onOutput(`${text}\n`);
     else onOutput(`HTTP ${res.status}\n`);
     if (!res.ok) onOutput('FAILED - the server refused the request.\n');
-    return res.ok ? 0 : null;
+    if (res.ok) onOutput('Unexpected response. Refresh status before retrying.\n');
+    return null;
   }
 
   if (!res.body) {
@@ -218,23 +219,28 @@ export async function streamScript(
 
   const frameData = (frame: string) => /^data: ([\s\S]*)$/m.exec(frame)?.[1] ?? '';
 
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let split: number;
-    while ((split = buffer.indexOf('\n\n')) !== -1) {
-      const frame = buffer.slice(0, split);
-      buffer = buffer.slice(split + 2);
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let split: number;
+      while ((split = buffer.indexOf('\n\n')) !== -1) {
+        const frame = buffer.slice(0, split);
+        buffer = buffer.slice(split + 2);
 
-      if (/^event: output$/m.test(frame)) onOutput(frameData(frame));
-      // Recorded rather than printed inline, so the `done` frame can still
-      // describe the run accurately.
-      else if (/^event: error$/m.test(frame)) spawnError = frameData(frame);
-      else if (/^event: done$/m.test(frame)) {
-        exitCode = exitCodeFromDone(frameData(frame));
+        if (/^event: output$/m.test(frame)) onOutput(frameData(frame));
+        // Recorded rather than printed inline, so the `done` frame can still
+        // describe the run accurately.
+        else if (/^event: error$/m.test(frame)) spawnError = frameData(frame);
+        else if (/^event: done$/m.test(frame)) {
+          exitCode = exitCodeFromDone(frameData(frame));
+        }
       }
     }
+  } catch {
+    onOutput('Connection lost. Refresh status before retrying.\n');
+    return null;
   }
 
   // Always end on an explicit verdict line. The script's own output was written
@@ -243,7 +249,7 @@ export async function streamScript(
   if (spawnError) {
     onOutput(`\nThe script could not be started: ${spawnError}\n`);
     onOutput('FAILED - nothing was published.\n');
-    return exitCode;
+    return null;
   }
   if (exitCode === null) {
     onOutput('\nFAILED - the connection closed before the script reported an exit code.\n');
@@ -254,10 +260,14 @@ export async function streamScript(
     return 0;
   }
   if (exitCode < 0 || exitCode === 130) {
-    onOutput(`\nStopped before it finished (exit code ${exitCode}). Nothing was published.\n`);
+    onOutput(
+      `\nStopped before it finished (exit code ${exitCode}). Check the live state before retrying.\n`
+    );
     return exitCode;
   }
-  onOutput(`\nFAILED - the script exited with code ${exitCode}. Nothing was published.\n`);
+  onOutput(
+    `\nFAILED - the script exited with code ${exitCode}. Check the live state before retrying.\n`
+  );
   return exitCode;
 }
 

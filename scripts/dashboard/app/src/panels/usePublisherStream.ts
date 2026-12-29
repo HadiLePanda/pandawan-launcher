@@ -76,7 +76,7 @@ export function usePublisherStream(): StreamHandle {
       setVerdict({
         state: 'failed',
         code,
-        reason: `The publisher exited with code ${code}. Nothing was published.`,
+        reason: `The publisher exited with code ${code}. Check the live state before retrying.`,
       });
     }
     return code;
@@ -93,7 +93,7 @@ export function verdictLine(verdict: StreamVerdict): { tone: string; text: strin
   if (verdict.state === 'stopped') {
     return {
       tone: 'text-ember',
-      text: `Stopped before it finished (exit code ${verdict.code}). Nothing was published.`,
+      text: `Stopped before it finished (exit code ${verdict.code}). Check the live state before retrying.`,
     };
   }
   return { tone: 'text-status-error', text: verdict.reason };
