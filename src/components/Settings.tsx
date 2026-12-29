@@ -33,7 +33,6 @@ import { useModalDialog } from '@components/modalFocus';
 import type { LauncherSettings } from '@/types';
 
 interface SettingsProps {
-  isOpen: boolean;
   onClose: () => void;
 }
 
@@ -61,21 +60,21 @@ const DEFAULT_SETTINGS: LauncherSettings = {
   notifyDownloadComplete: true,
 };
 
-export function Settings({ isOpen, onClose }: SettingsProps) {
+export function Settings({ onClose }: SettingsProps) {
   const { t } = useTranslation();
   const { settings, setSettings } = useLauncherStore();
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
-  const [editedSettings, setEditedSettings] = useState<LauncherSettings>(DEFAULT_SETTINGS);
+  const [changes, setChanges] = useState<Partial<LauncherSettings>>({});
+  const [saving, setSaving] = useState(false);
+  const base = settings ?? DEFAULT_SETTINGS;
+  const editedSettings = { ...base, ...changes };
+  const dirty = (Object.keys(changes) as (keyof LauncherSettings)[]).some(
+    (key) => changes[key] !== base[key]
+  );
+
   const [saveError, setSaveError] = useState<string | null>(null);
   // Arrow-key navigation needs a handle on each tab so focus follows the change.
   const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
-  // What the editor was seeded from, so a later open can tell a real settings
-  // change apart from the same object being handed back by the store.
-  const [seededFrom, setSeededFrom] = useState<{
-    isOpen: boolean;
-    settings: LauncherSettings | null;
-  }>({ isOpen, settings });
-
   const tabLabels: Record<SettingsTab, string> = {
     general: t('settings.tabs.general'),
     downloads: t('settings.tabs.downloads'),
@@ -84,37 +83,21 @@ export function Settings({ isOpen, onClose }: SettingsProps) {
     about: t('settings.tabs.about'),
   };
 
-  // Reseeding the editor from the store. Done during render instead of in an
-  // effect so the modal never paints one frame with the previous session's
-  // edits still in the fields - an effect would commit them to screen first.
-  // `seededFrom` holds what the current edit buffer was seeded from; a
-  // difference means the store moved under us, or the modal was (re)opened, and
-  // the buffer is stale by definition. Closed, this never fires, matching the
-  // old guard that only seeded while open.
-  if (isOpen !== seededFrom.isOpen || (isOpen && seededFrom.settings !== settings)) {
-    setSeededFrom({ isOpen, settings });
-    if (isOpen) {
-      setEditedSettings(settings || DEFAULT_SETTINGS);
-      setSaveError(null);
-    }
-  }
-
-  // Escape, focus-in and focus-return for the whole dialog. Hooked above the
-  // `!isOpen` bail-out so a close is not left waiting on an unmount.
-  const dialogRef = useModalDialog<HTMLDivElement>({ open: isOpen, onClose });
-
-  if (!isOpen) return null;
+  const dialogRef = useModalDialog<HTMLDivElement>({ open: true, onClose });
 
   const handleUpdate = (updates: Partial<LauncherSettings>) => {
-    setEditedSettings((prev) => ({ ...prev, ...updates }));
+    setChanges((prev) => ({ ...prev, ...updates }));
   };
 
   const handleSave = async () => {
+    if (saving || !dirty) return;
+    setSaving(true);
     setSaveError(null);
     try {
       await setSettings(editedSettings);
       onClose();
     } catch (err) {
+      setSaving(false);
       setSaveError(String(err));
     }
   };
@@ -197,13 +180,18 @@ export function Settings({ isOpen, onClose }: SettingsProps) {
           </div>
 
           <div
+            key={activeTab}
             className="modal-body"
             role="tabpanel"
             id="settings-tabpanel"
             aria-labelledby={`settings-tab-${activeTab}`}
             tabIndex={0}
           >
-            {saveError && <div className="settings-error-toast">{saveError}</div>}
+            {saveError && (
+              <div role="alert" className="settings-error-toast">
+                {saveError}
+              </div>
+            )}
             {activeTab === 'general' && (
               <GeneralSettings settings={editedSettings} onChange={handleUpdate} />
             )}
@@ -221,9 +209,9 @@ export function Settings({ isOpen, onClose }: SettingsProps) {
 
           <div className="modal-footer">
             <button onClick={onClose} className="btn btn-ghost">
-              {t('common.cancel')}
+              {dirty ? t('common.cancel') : t('common.close')}
             </button>
-            <button onClick={handleSave} className="btn btn-primary">
+            <button disabled={!dirty || saving} onClick={handleSave} className="btn btn-primary">
               {t('settings.saveChanges')}
             </button>
           </div>
@@ -371,6 +359,7 @@ function GeneralSettings({ settings, onChange }: TabProps) {
 
       <SettingItem icon={Globe} title={t('settings.general.language.title')}>
         <select
+          aria-label={t('settings.general.language.title')}
           value={settings.language}
           onChange={(e) => onChange({ language: e.target.value })}
           className="w-full"
@@ -382,6 +371,7 @@ function GeneralSettings({ settings, onChange }: TabProps) {
 
       <SettingItem icon={SunMoon} title={t('settings.general.theme.title')}>
         <select
+          aria-label={t('settings.general.theme.title')}
           value={settings.theme}
           onChange={(e) => onChange({ theme: e.target.value })}
           className="w-full"
@@ -429,6 +419,7 @@ function DownloadSettings({ settings, onChange }: TabProps) {
     <div className="setting-group">
       <SettingItem icon={Download} title={t('settings.downloads.speedLimit.title')}>
         <select
+          aria-label={t('settings.downloads.speedLimit.title')}
           value={currentSpeedValue}
           onChange={(e) => handleSpeedChange(e.target.value)}
           className="w-full"
@@ -443,6 +434,7 @@ function DownloadSettings({ settings, onChange }: TabProps) {
 
       <SettingItem icon={HardDrive} title={t('settings.downloads.concurrent.title')}>
         <select
+          aria-label={t('settings.downloads.concurrent.title')}
           value={String(settings.maxConcurrentDownloads)}
           onChange={(e) => onChange({ maxConcurrentDownloads: Number(e.target.value) })}
           className="w-full"

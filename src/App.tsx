@@ -810,7 +810,7 @@ function App() {
         />
       )}
 
-      <Settings isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      {isSettingsOpen && <Settings onClose={() => setIsSettingsOpen(false)} />}
 
       {/* Fallback for the tray hint: shown only when the notification could not
           be delivered, and only once the window is visible again. */}

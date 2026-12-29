@@ -137,7 +137,8 @@
 }
 
 .settings-modal .modal-sidebar {
-  width: 15rem;
+  width: clamp(11rem, 22vw, 14rem);
+  overflow: auto;
 }
 
 .settings-modal .stack-sm > * + * {
@@ -335,11 +336,27 @@
 .setting-title {
   font-weight: var(--weight-medium);
   color: var(--ink-default);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
-
+.setting-group > :is(.setting-item, .toggle-row) + :is(.setting-item, .toggle-row) {
+  border-top: 1px solid var(--border-default);
+}
+.settings-modal .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (max-width: 850px) {
+  .settings-modal .setting-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  .settings-modal .setting-control {
+    width: 100%;
+    max-width: none;
+    flex: auto;
+  }
+}
 .setting-desc {
   font-size: var(--text-sm);
   color: var(--ink-muted);
