@@ -161,8 +161,8 @@
     },
     "downloads": {
       "autoUpdateGames": {
-        "description": "Automatically update games when available",
-        "title": "Auto-update games"
+        "description": "Check installed games at startup. Choose Update on the game page to download a new build.",
+        "title": "Check for game updates"
       },
       "concurrent": {
         "title": "Concurrent Downloads"

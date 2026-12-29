@@ -161,8 +161,8 @@
     },
     "downloads": {
       "autoUpdateGames": {
-        "description": "Mettre à jour automatiquement les jeux lorsqu'une mise à jour est disponible",
-        "title": "Mise à jour automatique des jeux"
+        "description": "Vérifier les jeux installés au démarrage. Choisis Mettre à jour sur la page du jeu pour télécharger une nouvelle version.",
+        "title": "Rechercher les mises à jour des jeux"
       },
       "concurrent": {
         "title": "Téléchargements simultanés"
