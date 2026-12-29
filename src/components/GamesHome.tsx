@@ -50,7 +50,7 @@ export function GamesHome({
     const playable = game.status === 'installed' && !game.hasUpdate;
     return (
       <div className="h-full overflow-auto games-home">
-        <div className="max-w-5xl mx-auto">
+        <div className="catalog-column">
           <section
             className="library-feature"
             onContextMenu={(event) => onContextMenu?.(event, info.id)}
@@ -60,7 +60,7 @@ export function GamesHome({
             </div>
             <div className="relative">
               <h1 className="text-4xl font-bold">{info.name}</h1>
-              <p className="mt-2 text-sm opacity-80">
+              <p className="text-sm opacity-80">
                 {!info.isAvailableOnThisPlatform && !installation
                   ? t('gamesHome.unavailableOnPlatform')
                   : [
@@ -75,7 +75,7 @@ export function GamesHome({
                       .filter(Boolean)
                       .join(' · ')}
               </p>
-              <div className="flex items-center gap-3 mt-6">
+              <div className="flex items-center gap-3">
                 {playable && (
                   <button
                     className="game-detail-play-btn action-green min-w-36"
@@ -85,7 +85,7 @@ export function GamesHome({
                     {t('gamePage.play')}
                   </button>
                 )}
-                <button className="btn" onClick={() => onSelectGame(info.id)}>
+                <button className="btn btn-secondary" onClick={() => onSelectGame(info.id)}>
                   {t('gamesHome.details')}
                 </button>
               </div>
@@ -93,7 +93,7 @@ export function GamesHome({
           </section>
           {!!news.length && (
             <>
-              <h2 className="mt-7 mb-3 text-lg font-semibold">{t('gamePage.latestNews')}</h2>
+              <h2 className="text-xl font-semibold">{t('gamePage.latestNews')}</h2>
               <NewsList games={games} news={news.slice(0, 3)} onSelectArticle={onSelectArticle} />
             </>
           )}

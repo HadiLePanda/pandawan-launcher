@@ -590,6 +590,10 @@
   padding-right: var(--space-9);
 }
 
+.store-game > span {
+  display: grid;
+  gap: 0.5rem;
+}
 .store-game {
   display: flex;
   width: 100%;
@@ -649,6 +653,9 @@
    paths, which were ellipsizing before their names were readable. The bottom
    inset is generous because the footer band now supplies the separation. */
 .verify-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   padding: 1.5rem 1.25rem;
 }
 

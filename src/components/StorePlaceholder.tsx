@@ -12,11 +12,9 @@ export function StorePlaceholder({
   const { t } = useTranslation();
   return (
     <div className="h-full overflow-auto page">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl font-semibold mb-2">{t('store.title')}</h1>
-        <p className="text-ink-muted mb-6">
-          {games.length ? t('store.subtitle') : t('store.soon')}
-        </p>
+      <div className="catalog-column">
+        <h1 className="text-2xl font-semibold">{t('store.title')}</h1>
+        <p className="text-ink-muted">{games.length ? t('store.subtitle') : t('store.soon')}</p>
         {games.map(({ info }) => (
           <button key={info.id} className="store-game" onClick={() => onSelectGame(info.id)}>
             {info.bannerUrl && (

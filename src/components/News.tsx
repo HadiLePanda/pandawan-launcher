@@ -20,8 +20,8 @@ export function News({ news, games, onSelectArticle }: NewsProps) {
     );
   return (
     <div className="h-full overflow-auto page">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-2xl font-semibold mb-4">{t('topBar.news')}</h1>
+      <div className="catalog-column">
+        <h1 className="text-2xl font-semibold">{t('topBar.news')}</h1>
         <NewsList news={news} games={games} onSelectArticle={onSelectArticle} />
       </div>
     </div>

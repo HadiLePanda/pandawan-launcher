@@ -657,10 +657,28 @@ export function GameDetailsModal({
                     value={formatPlaytime(game.installation.total_playtime_seconds)}
                   />
                 )}
+                {game.installation && (
+                  <InfoRow
+                    label={t('gamePage.lastPlayedLabel')}
+                    value={
+                      game.installation.last_played
+                        ? getTimeAgo(game.installation.last_played)
+                        : t('gamePage.neverPlayed')
+                    }
+                  />
+                )}
                 {!!game.info.supportedPlatforms?.length && (
                   <InfoRow
                     label={t('gamePage.platforms')}
-                    value={game.info.supportedPlatforms.join(', ')}
+                    value={game.info.supportedPlatforms
+                      .map((platform) =>
+                        platform === 'macos'
+                          ? 'macOS'
+                          : platform === 'windows'
+                            ? 'Windows'
+                            : platform
+                      )
+                      .join(', ')}
                   />
                 )}
               </div>
