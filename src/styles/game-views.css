@@ -189,8 +189,9 @@
 
 .download-row {
   display: flex;
-  gap: 18px;
-  padding: 18px;
+  gap: 16px;
+  padding: 12px;
+  align-items: center;
   background: var(--surface-default);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
@@ -201,18 +202,9 @@
   border-color: var(--border-strong);
 }
 
-/* Art on the left at a fixed box, so every row is the same height and the
-   progress lines up down the page. A full-width banner per row did the
-   opposite: uniform tall rows that pushed the numbers below the fold.
-   Landscape, not square: the source banners are 3:2, and a square box clipped
-   both sides off the picture to show the middle third. */
 .download-row-art {
   position: relative;
-  /* A hero block, not a thumbnail: at 360x225 the picture is big enough to
-     recognise the game from across the room, which is the whole job of putting
-     artwork on a transfer row at all. Still landscape - the source banners are
-     3:2 and a square box cropped both sides off. */
-  width: 360px;
+  width: 168px;
   aspect-ratio: 1.6;
   flex-shrink: 0;
   border-radius: var(--radius-md);
@@ -223,9 +215,6 @@
 .download-row-banner {
   width: 100%;
   height: 100%;
-  /* Fills its box and crops to it, which is what every artwork slot
-     in the app wants. One rule, so a new thumbnail cannot spell it
-     differently from the six that came before it. */
   object-fit: cover;
 }
 
@@ -233,14 +222,12 @@
   background: linear-gradient(135deg, var(--surface-light), var(--surface-default));
 }
 
-/* A hairline ring, so a square icon reads as an overlay on a picture instead
-   of a pasted rectangle. */
 .download-row-icon {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
-  width: 56px;
-  height: 56px;
+  left: 8px;
+  bottom: 8px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-sm);
   object-fit: cover;
   background: var(--surface-default);
@@ -252,7 +239,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: var(--space-5);
+  gap: 8px;
 }
 
 .download-row-head {
@@ -299,7 +286,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  height: 12px;
+  height: 8px;
   background: var(--surface-light);
   border-radius: 999px;
   overflow: hidden;
@@ -346,17 +333,11 @@
   color: var(--action);
 }
 
-/* The end of the group it belongs to, next to the rate it draws.
-   preserveAspectRatio="none" on the svg lets the CSS box stretch it, so the
-   shape fills whatever width the row has without redrawing the path. */
 .download-row-graph {
-  /* Centred in the gap between the rate and the time left, and never wider than
-     that gap: it is context for those two figures, not the row's main object. */
-  flex: 0 1 220px;
+  flex: 1 1 160px;
   min-width: 40px;
-  height: 34px;
-  margin-inline: auto;
-  overflow: visible;
+  height: 32px;
+  overflow: hidden;
 }
 
 .download-row-graph-line {
@@ -372,9 +353,6 @@
   stroke: none;
 }
 
-/* The size the play button sets: fixed width, so the label can change without
-   the row moving, and enough height to read as this row's action rather than a
-   glyph beside its text. */
 .download-row-cancel,
 .download-row-dismiss {
   margin-left: auto;
@@ -382,9 +360,9 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-4);
-  height: 40px;
-  padding: 0 18px;
-  min-width: 132px;
+  height: 36px;
+  padding: 0 14px;
+  min-width: 112px;
   flex-shrink: 0;
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);

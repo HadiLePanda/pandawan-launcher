@@ -247,3 +247,15 @@ it('keeps the transfer progress image when the button colour changes', () => {
   });
   expect(backgrounds).toEqual(['background-color', 'background-color']);
 });
+
+it('keeps download artwork compact and lets the graph use remaining width', () => {
+  const css = parseStylesheet();
+  const values = new Map<string, string>();
+  css.walkRules((rule) => {
+    rule.walkDecls((d) => {
+      values.set(rule.selector + '/' + d.prop, d.value);
+    });
+  });
+  expect(values.get('.download-row-art/width')).toBe('168px');
+  expect(values.get('.download-row-graph/flex')).toBe('1 1 160px');
+});

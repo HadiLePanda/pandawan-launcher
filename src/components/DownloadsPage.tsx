@@ -101,11 +101,19 @@ export function DownloadsPage({
   );
 }
 
-/**
- * A transfer that completed. Same row shape as an active one so the two sections
- * scan as the same thing in different states: a full bar, and the same action at
- * the same end. There is no cancel - nothing is left to stop.
- */
+function DownloadArt({ iconUrl, bannerUrl }: { iconUrl?: string; bannerUrl?: string }) {
+  return (
+    <div className="download-row-art">
+      {bannerUrl ? (
+        <img className="download-row-banner" src={bannerUrl} alt="" />
+      ) : (
+        <div className="download-row-banner download-row-banner-fallback" />
+      )}
+      {iconUrl && <img className="download-row-icon" src={iconUrl} alt="" />}
+    </div>
+  );
+}
+
 function FinishedRow({
   finished,
   iconUrl,
@@ -120,15 +128,8 @@ function FinishedRow({
   const { t, i18n } = useTranslation();
   const date = new Date(finished.finishedAt);
   return (
-    <div className="download-row download-row-done">
-      <div className="download-row-art">
-        {bannerUrl ? (
-          <img className="download-row-banner" src={bannerUrl} alt="" />
-        ) : (
-          <div className="download-row-banner download-row-banner-fallback" />
-        )}
-        {iconUrl && <img className="download-row-icon" src={iconUrl} alt="" />}
-      </div>
+    <div className="download-row">
+      <DownloadArt iconUrl={iconUrl} bannerUrl={bannerUrl} />
 
       <div className="download-row-body">
         <div className="download-row-head">
@@ -191,25 +192,12 @@ function DownloadRow({
 
   return (
     <div className="download-row">
-      {/* Banner on the left, not across the top. A full-width banner per row
-          made every transfer the same height and pushed the actual progress
-          below the fold; the art identifies the row, the numbers are the row. */}
-      <div className="download-row-art">
-        {bannerUrl ? (
-          <img className="download-row-banner" src={bannerUrl} alt="" />
-        ) : (
-          <div className="download-row-banner download-row-banner-fallback" />
-        )}
-        {iconUrl && <img className="download-row-icon" src={iconUrl} alt="" />}
-      </div>
+      <DownloadArt iconUrl={iconUrl} bannerUrl={bannerUrl} />
 
       <div className="download-row-body">
-        {/* Head row: what it is, how far along, how big. The percentage sits
-            beside the name rather than inside the bar, so the number is legible at
-            a glance instead of having to be read against a moving fill. */}
         <div className="download-row-head">
           <span className="download-row-name">{name}</span>
-          <span className="download-row-percent">{whole}%</span>
+          {progress.totalBytes > 0 && <span className="download-row-percent">{whole}%</span>}
           <span className="download-row-bytes">
             {progress.totalBytes > 0
               ? t('downloads.ofSize', {
@@ -223,7 +211,7 @@ function DownloadRow({
         <div
           className="download-row-bar"
           role="progressbar"
-          aria-valuenow={whole}
+          aria-valuenow={progress.totalBytes > 0 ? whole : undefined}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={name}
@@ -231,10 +219,6 @@ function DownloadRow({
           <div className="download-row-fill" style={{ width: `${percent}%` }} />
         </div>
 
-        {/* Foot row: rate and time left at the two ends, the rate's history
-            between them. Rate and time are both projections of the same remaining
-            bytes, so they frame the graph that produced them; the action that ends
-            the transfer takes the right end. */}
         <div className="download-row-foot">
           {progress.speed && <span className="download-row-speed">{progress.speed}</span>}
 
