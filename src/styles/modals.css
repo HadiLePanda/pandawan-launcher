@@ -447,12 +447,9 @@
   padding: var(--space-9);
 }
 
-/* Fixed-width tracks, left aligned. A `minmax(…, 1fr)` track grew with the window,
-   so a small library stretched into a few very wide cards; a fixed track keeps every
-   card the same size and leaves the remainder as empty space on the right. */
 .games-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, clamp(150px, 16vw, 210px));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   justify-content: start;
   align-content: start;
   gap: 1.25rem;
@@ -468,9 +465,10 @@
   flex-direction: column;
   gap: 0.625rem;
   padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 0;
+  background: var(--surface-default);
+  border: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
   text-align: left;
   cursor: pointer;
   transition:
@@ -484,13 +482,15 @@
 }
 
 .game-card:hover {
+  background: var(--surface-hover);
   opacity: 1;
   filter: none;
 }
 
 .game-card-art {
   position: relative;
-  aspect-ratio: 3 / 4;
+  width: 100%;
+  aspect-ratio: 16/9;
   border-radius: var(--radius-sm);
   background: var(--surface-default);
   border: 1px solid var(--border-default);
@@ -524,13 +524,14 @@
 }
 
 .game-card-content {
+  padding: 0 1rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
 }
 
 .game-card-title {
-  font-size: var(--text-sm);
+  font-size: 1.125rem;
   font-weight: var(--weight-medium);
   color: var(--ink-default);
   white-space: nowrap;
@@ -544,37 +545,4 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.library-feature {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  align-items: end;
-  padding: clamp(1.5rem, 4vw, 3rem);
-  min-height: clamp(16rem, 43vh, 26rem);
-  border-radius: var(--radius-md);
-  background: var(--surface-default);
-  color: white;
-}
-.library-feature > div:first-child {
-  z-index: -1;
-}
-.library-feature > div:first-child::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    70deg,
-    rgba(6, 9, 15, 0.97),
-    rgba(6, 9, 15, 0.7) 35%,
-    transparent 85%
-  );
-}
-.games-grid-small {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-}
-.games-grid-small .game-card-art {
-  aspect-ratio: 16/9;
 }

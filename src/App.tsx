@@ -667,10 +667,6 @@ function App() {
         ) : (
           <GamesHome
             games={games.length <= 1 ? games : filteredGames}
-            librarySize={games.length}
-            onPlay={launchGame}
-            news={news}
-            onSelectArticle={(article) => handleOpenArticle(article.gameId ?? '', article.id)}
             onSelectGame={handleSelectGame}
             onContextMenu={handleContextMenu}
           />

@@ -188,24 +188,18 @@ it('explains the single channel badge and offers a picker for multiple channels'
   ).not.toContain('Only one channel');
 });
 
-it('offers direct play only for a ready single-game library', () => {
-  const home = (game: Game, librarySize = 1) =>
-    renderToStaticMarkup(
-      <GamesHome
-        games={[game]}
-        librarySize={librarySize}
-        news={[]}
-        onSelectArticle={vi.fn()}
-        onPlay={vi.fn()}
-        onSelectGame={vi.fn()}
-      />
-    );
-  expect(home(installed)).toContain('>Play<');
-  expect(home({ ...installed, hasUpdate: true })).not.toContain('>Play<');
-  expect(home({ ...installed, status: 'running' })).not.toContain('>Play<');
-  expect(home(installed, 3)).not.toContain('library-feature');
+it('keeps the library card focused on cover, name and genres', () => {
+  const html = renderToStaticMarkup(
+    <GamesHome
+      games={[{ ...installed, info: { ...installed.info, genre: ['Party'] } }]}
+      onSelectGame={vi.fn()}
+    />
+  );
+  expect(html).toContain('Party');
+  expect(html).toContain('Demo');
+  expect(html).not.toContain('alpha');
+  expect(html).not.toContain('news-feed');
 });
-
 it('previews the actual catalog without purchase links', () => {
   const html = renderToStaticMarkup(
     <StorePlaceholder games={[installed]} onSelectGame={vi.fn()} />

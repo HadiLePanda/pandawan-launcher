@@ -265,29 +265,11 @@
 .catalog-column > p {
   margin-bottom: 1.5rem;
 }
-.library-feature p {
-  margin: 0.5rem 0 1.5rem;
-}
-.library-feature .btn {
-  height: 50px;
-}
 .page .news-card:first-child .news-thumb {
   width: 32%;
 }
 .page .news-card:first-child .news-title {
   font-size: 1.5rem;
-}
-.games-home .news-thumb {
-  display: none;
-}
-.games-home .news-card {
-  padding: 0.875rem 0;
-}
-.games-home .news-meta {
-  margin-bottom: 0.25rem;
-}
-.games-home .news-title {
-  margin-bottom: 0.2rem;
 }
 .news-meta time {
   margin-left: auto;
