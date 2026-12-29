@@ -144,9 +144,11 @@ export function useSmoothDownload(snapshot: DownloadProgressSnapshot | undefined
   return { percent, etaSeconds };
 }
 
-export function formatNewsDate(dateString: string): string {
+export function formatNewsDate(dateString: string, language = 'en'): string {
   const date = new Date(dateString);
-  return date.toLocaleDateString('en-GB', {
+  if (Number.isNaN(date.getTime())) return dateString;
+  return date.toLocaleDateString(language.startsWith('fr') ? 'fr-FR' : 'en-GB', {
+    ...(dateString.length === 10 ? { timeZone: 'UTC' } : {}),
     day: 'numeric',
     month: 'long',
     year: 'numeric',

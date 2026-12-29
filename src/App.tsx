@@ -459,7 +459,7 @@ function App() {
   const handleOpenArticle = useCallback((gameId: string, articleId: string) => {
     setHistory((prev) => {
       const article = { gameId, articleId };
-      return nav.push(prev, { ...nav.current(prev), gameId, article });
+      return nav.push(prev, { ...nav.current(prev), article });
     });
   }, []);
 
@@ -585,9 +585,7 @@ function App() {
   );
 
   const renderContent = () => {
-    const articleFromGame =
-      newsArticle !== null && activeView === 'games' && newsArticle.gameId === selectedGameId;
-    if (newsArticle && (activeView === 'news' || articleFromGame)) {
+    if (newsArticle && (activeView === 'news' || activeView === 'games')) {
       const article = news.find((n) => n.id === newsArticle.articleId);
       // An item that belongs to no game is still readable; it just has no game to
       // name beside it. Requiring a game meant such an item could not be opened.
@@ -602,7 +600,11 @@ function App() {
             gameIconUrl={articleGame?.info.iconUrl}
             gameBannerUrl={articleGame?.info.bannerUrl}
             onBack={handleCloseArticle}
-            onClose={handleCloseArticle}
+            backLabel={
+              activeView === 'news'
+                ? t('news.backToNews')
+                : (selectedGame?.info.name ?? t('topBar.games'))
+            }
           />
         );
       }
@@ -613,6 +615,8 @@ function App() {
     if (activeView === 'news') {
       return (
         <News
+          news={news}
+          games={games}
           onSelectArticle={(article) => {
             handleOpenArticle(article.gameId ?? '', article.id);
           }}
