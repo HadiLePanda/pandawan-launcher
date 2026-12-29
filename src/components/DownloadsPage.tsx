@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Download, X, Loader2 } from 'lucide-react';
+import { Check, Download, X, Loader2 } from 'lucide-react';
 
 import type { DownloadProgressSnapshot } from '@/lib/download-channel';
 import { speedGraphPath, useSpeedHistory } from '@/lib/speed-history';
@@ -38,20 +38,17 @@ export function DownloadsPage({
 }: DownloadsPageProps) {
   const { t } = useTranslation();
 
-  if (downloads.size === 0 && finished.length === 0) {
-    return (
-      <div className="h-full flex flex-col items-center justify-center downloads-empty">
-        <Download className="w-12 h-12 mb-4 opacity-40" />
-        <p className="text-ink-muted">{t('downloads.empty')}</p>
-      </div>
-    );
-  }
-
   const gameOf = (id: string) => games.find((g) => g.id === id);
 
   return (
     <div className="h-full overflow-auto downloads-page">
-      <h2 className="downloads-title">{t('downloads.title')}</h2>
+      <h1 className="downloads-title">{t('downloads.title')}</h1>
+      {downloads.size === 0 && finished.length === 0 && (
+        <div className="flex flex-col items-center justify-center downloads-empty">
+          <Download size={32} aria-hidden="true" />
+          <p>{t('downloads.empty')}</p>
+        </div>
+      )}
 
       {/* Two sections, running first. "What is happening now" and "what already
           happened" are different questions, and one undifferentiated list makes
@@ -116,8 +113,8 @@ function FinishedRow({
   bannerUrl?: string;
   onDismiss: (gameId: string) => void;
 }) {
-  const { t } = useTranslation();
-
+  const { t, i18n } = useTranslation();
+  const date = new Date(finished.finishedAt);
   return (
     <div className="download-row download-row-done">
       <div className="download-row-art">
@@ -132,25 +129,20 @@ function FinishedRow({
       <div className="download-row-body">
         <div className="download-row-head">
           <span className="download-row-name">{finished.name}</span>
-          <span className="download-row-percent">100%</span>
+
           {finished.totalBytes > 0 && (
             <span className="download-row-bytes">{formatBytes(finished.totalBytes)}</span>
           )}
         </div>
 
-        <div
-          className="download-row-bar"
-          role="progressbar"
-          aria-valuenow={100}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label={finished.name}
-        >
-          <div className="download-row-fill download-row-fill-done" style={{ width: '100%' }} />
-        </div>
-
         <div className="download-row-foot">
-          <span className="download-row-status">{t('downloads.complete')}</span>
+          <span className="download-row-status">
+            <Check size={14} />
+            {t('downloads.complete')}
+          </span>
+          <time dateTime={date.toISOString()}>
+            {date.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })}
+          </time>
           <button
             type="button"
             onClick={() => onDismiss(finished.gameId)}
