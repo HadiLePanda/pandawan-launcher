@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   NAV_HISTORY_LIMIT,
+  closeArticle,
   canGoBack,
   canGoForward,
   current,
@@ -137,4 +138,12 @@ describe('goBack and goForward', () => {
     expect(at(history)).toEqual(GAME);
     expect(canGoForward(history)).toBe(false);
   });
+});
+
+it('returns from an article without adding a duplicate history stop', () => {
+  const result = closeArticle(push(push(initialHistory(HOME), GAME), ARTICLE));
+  expect(current(result)).toEqual(GAME);
+  expect(current(goBack(result))).toEqual(HOME);
+  expect(current(goForward(result))).toEqual(ARTICLE);
+  expect(current(closeArticle(initialHistory(ARTICLE)))).toEqual(GAME);
 });

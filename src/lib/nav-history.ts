@@ -86,3 +86,9 @@ export function canGoBack(history: NavHistory): boolean {
 export function canGoForward(history: NavHistory): boolean {
   return history.index < history.entries.length - 1;
 }
+
+export function closeArticle(history: NavHistory): NavHistory {
+  const entry = { ...current(history), article: null };
+  const previous = goBack(history);
+  return sameEntry(current(previous), entry) ? previous : replaceEntry(history, entry);
+}

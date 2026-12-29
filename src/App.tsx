@@ -464,7 +464,7 @@ function App() {
   }, []);
 
   const handleCloseArticle = useCallback(() => {
-    setHistory((prev) => nav.replaceEntry(prev, { ...nav.current(prev), article: null }));
+    setHistory(nav.closeArticle);
   }, []);
 
   const handleContextMenu = (e: React.MouseEvent, gameId: string) => {
