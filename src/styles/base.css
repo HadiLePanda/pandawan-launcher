@@ -235,23 +235,23 @@
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Pandawan Corp — Light Mode: Neutral Parchment */
+/* Pandawan Corp — Light Mode: Silver */
 .light {
   color-scheme: light;
-  --header-top: var(--canvas-light);
-  --header-bottom: var(--surface-light);
+  --header-top: #eef2f7;
+  --header-bottom: #d8dfe8;
   --header-accent: var(--blue);
-  --canvas-default: #f7f5f0;
+  --canvas-default: #f2f5f9;
   --canvas-light: #ffffff;
-  --canvas-elevated: #efebe3;
-  --surface-default: #ffffff;
-  --surface-light: #f3f1ec;
-  --surface-hover: #e9e5dd;
+  --canvas-elevated: #e2e8f0;
+  --surface-default: #e5eaf1;
+  --surface-light: #f9fbfd;
+  --surface-hover: #d3dce7;
   --surface-elevated: rgba(255, 255, 255, 0.94);
-  --ink-default: #1c1917;
-  --ink-muted: #78716c;
-  --ink-dim: #a8a29e;
-  --ink-subtle: #d6d3d1;
+  --ink-default: #172231;
+  --ink-muted: #49596c;
+  --ink-dim: #59697c;
+  --ink-subtle: #8998aa;
 
   /* Primary Action — Green */
   --action: #16a34a;
@@ -261,11 +261,11 @@
   --action-glow: rgba(22, 163, 74, 0.22);
 
   /* Secondary — Blue */
-  --blue: #2563eb;
+  --blue: #1d54bd;
   --blue-hover: #1d4ed8;
   --blue-muted: rgba(37, 99, 235, 0.12);
 
-  --selection: #1c1917;
+  --selection: #172231;
 
   /* Legacy accent aliases — re-pointed at the blue palette */
   --accent: var(--blue);
@@ -279,17 +279,17 @@
   --silver-muted: rgba(110, 116, 128, 0.12);
   --silver-glow: rgba(110, 116, 128, 0.14);
 
-  /* Shadow — warm stone depth */
-  --shadow: #5a3a2a;
-  --shadow-muted: rgba(90, 58, 42, 0.1);
+  /* Shadow — cool steel */
+  --shadow: #263648;
+  --shadow-muted: rgba(38, 54, 72, 0.1);
 
   /* Semantic — Ember Red */
   --ember: #dc2626;
   --ember-muted: rgba(220, 38, 38, 0.1);
 
-  --border-default: rgba(28, 27, 25, 0.08);
-  --border-strong: rgba(28, 27, 25, 0.14);
-  --border-selection: rgba(28, 27, 25, 0.6);
+  --border-default: rgba(23, 34, 49, 0.08);
+  --border-strong: rgba(23, 34, 49, 0.14);
+  --border-selection: rgba(23, 34, 49, 0.6);
   --border-accent: rgba(37, 99, 235, 0.32);
   --border-action: rgba(22, 163, 74, 0.28);
   --bg-gradient: none;
@@ -378,11 +378,11 @@ select,
 }
 
 .light ::-webkit-scrollbar-thumb {
-  background: rgba(30, 29, 26, 0.18);
+  background: rgba(23, 34, 49, 0.18);
 }
 
 .light ::-webkit-scrollbar-thumb:hover {
-  background: rgba(30, 29, 26, 0.28);
+  background: rgba(23, 34, 49, 0.28);
 }
 
 /*

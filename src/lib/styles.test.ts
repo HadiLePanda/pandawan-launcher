@@ -193,6 +193,8 @@ it('underlines the active section and joins both selected tab types to the page'
   expect(values.get('.games-bar/background')).toBe('var(--surface-default)');
   expect(values.get(':root/--header-accent')).toBe('#79baff');
   expect(values.get('.light/--header-accent')).toBe('var(--blue)');
+  expect(values.get('.light/--header-top')).not.toBe(values.get('.light/--header-bottom'));
+  expect(values.get('.light/--surface-default')).not.toBe(values.get('.light/--canvas-default'));
   expect(values.get('.library-grid-icon/color')).toBe('#abb3be');
   expect(values.get('.library-grid-icon/fill')).toBe('currentColor');
   expect(values.get('.light .library-grid-icon/color')).toBe('var(--ink-muted)');
