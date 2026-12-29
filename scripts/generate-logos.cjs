@@ -132,7 +132,7 @@ async function main() {
   const lids = (height) =>
     `<path d="M28 58Q33 ${height} 38 58M62 58Q67 ${height} 72 58" fill="none" stroke="#fcf8ef" stroke-width="2.7" stroke-linecap="round"/>`;
   const faces = {
-    panda: ['#bbc7db'],
+    panda: ['none'],
     'panda-mint': ['#59edb5'],
     'panda-blue': ['#8db9ec', lids(64)],
     'panda-coral': ['#f6a596', lids(51)],

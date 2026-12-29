@@ -44,3 +44,9 @@ it('keeps the mint avatar and both mascot images in sync with the source', async
     expect((await pixels(path)).equals(expected)).toBe(true);
   }
 });
+
+it('leaves the neutral panda background transparent', async () => {
+  const pixels = await sharp('public/avatars/panda.svg').resize(100).ensureAlpha().raw().toBuffer();
+  expect(pixels[(5 * 100 + 50) * 4 + 3]).toBe(0);
+  expect(pixels[(50 * 100 + 50) * 4 + 3]).toBe(255);
+});
