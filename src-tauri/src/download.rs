@@ -238,7 +238,13 @@ impl DownloadManager {
                 return Err(DownloadError::Cancelled);
             }
 
-            let chunk = chunk?;
+            let chunk = match chunk {
+                Ok(chunk) => chunk,
+                Err(error) => {
+                    file.flush().await?;
+                    return Err(error.into());
+                }
+            };
             let chunk_len = chunk.len() as u64;
 
             if let Some(ref limiter) = self.rate_limiter {
@@ -480,7 +486,10 @@ impl DownloadError {
                                 // the next attempt requests from zero.
                                 || *status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE
             }
-            DownloadError::Request(e) => e.is_timeout() || e.is_connect(),
+            // A truncated HTTP body arrives as a decode error in reqwest.
+            DownloadError::Request(e) => {
+                e.is_timeout() || e.is_connect() || e.is_body() || e.is_decode()
+            }
             DownloadError::Io(e) => is_retryable_io(e),
             DownloadError::Cancelled => false,
             DownloadError::HashMismatch { .. } => false,
@@ -643,6 +652,42 @@ mod tests {
     use super::progress::*;
     use super::*;
     use reqwest::StatusCode;
+
+    #[tokio::test]
+    async fn interrupted_response_resumes_from_the_written_prefix() {
+        use tokio::io::{AsyncBufReadExt, BufReader};
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/file", server.local_addr().unwrap());
+        let replies = tokio::spawn(async move {
+            for (range, response) in [
+                (false, "200 OK\r\nContent-Length: 6\r\n\r\nabc"),
+                (true, "206 Partial Content\r\nContent-Range: bytes 3-5/6\r\nContent-Length: 3\r\n\r\ndef"),
+            ] {
+                let (mut socket, _) = server.accept().await.unwrap();
+                let mut lines = BufReader::new(&mut socket).lines();
+                let mut resumed = false;
+                while let Some(line) = lines.next_line().await.unwrap() {
+                    if line.is_empty() { break; }
+                    resumed |= line.eq_ignore_ascii_case("Range: bytes=3-");
+                }
+                assert_eq!(resumed, range);
+                socket.write_all(format!("HTTP/1.1 {response}").as_bytes()).await.unwrap();
+            }
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("partial");
+        let manager = DownloadManager::new(1, None).unwrap();
+        let channel = Channel::new(|_| Ok(()));
+        tokio::time::timeout(
+            Duration::from_secs(8),
+            manager.download_file(&url, &file, None, &channel),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        replies.await.unwrap();
+        assert_eq!(std::fs::read(file).unwrap(), b"abcdef");
+    }
 
     #[test]
     fn test_download_error_display() {
