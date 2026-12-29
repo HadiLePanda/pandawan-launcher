@@ -655,6 +655,7 @@ input.pin-search {
      than most screens. Past that it keeps its width and gives up height, which
      crops the art a few percent rather than the whole page scrolling. */
   max-height: 46vh;
+  border-radius: 10px 10px 0 0;
   /* Must not shrink. It is a flex item of the scrolling column, so without this
      the browser squashed it whenever the column ran short. */
   flex-shrink: 0;
@@ -674,7 +675,7 @@ input.pin-search {
   inset: 0;
   background: linear-gradient(
     to top,
-    rgba(0, 0, 0, 0.72) 0%,
+    rgba(0, 0, 0, 0.86) 0%,
     rgba(0, 0, 0, 0.2) 50%,
     transparent 100%
   );
@@ -685,19 +686,20 @@ input.pin-search {
   bottom: 0;
   left: 0;
   right: 0;
-  padding: 20px 24px 12px;
+  padding: 20px 24px 20px;
 }
 
 .game-detail-title {
-  font-size: 2rem;
+  font-size: 2.5rem;
   font-weight: var(--weight-bold);
   line-height: 1.05;
   color: #ffffff;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-  margin-bottom: var(--space-1);
+  margin-bottom: 12px;
 }
 
 .game-detail-action-panel {
+  border-radius: 0 0 10px 10px;
   display: flex;
   align-items: center;
   gap: var(--space-9);
@@ -720,9 +722,9 @@ input.pin-search {
   align-items: center;
   justify-content: center;
   gap: var(--space-4);
-  height: 44px;
+  height: 50px;
   padding: 0 20px;
-  font-size: var(--text-md);
+  font-size: 1.125rem;
   font-weight: var(--weight-semibold);
   color: #ffffff;
   border: none;
@@ -735,12 +737,7 @@ input.pin-search {
   min-width: 190px;
   border-radius: var(--radius-sm);
   white-space: nowrap;
-  /* Caps. Every label this button shows is an action - Play, Install, Update,
-     Cancel - and they are the only verbs on the page, so setting them in caps
-     marks them as the thing you act with without needing a heavier weight.
-     The percentage inside a label stays readable because it is digits, and
-     tabular-nums keeps the column still as it climbs. */
-  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The transfer paints into the button it replaces, the way Battle.net's Play
@@ -803,73 +800,27 @@ input.pin-search {
   gap: var(--space-4);
 }
 
-/* Prerelease channel mark: a band across the artwork's top-left corner, rising
-   from the left edge to the top edge. Release renders nothing at all - a stable
-   build is the norm, so a mark for it is a label that says nothing.
-
-   Geometry, for a band rotated -45 degrees (bottom-left to top-right; the
-   positive angle runs the other diagonal and reads as a strike through the art):
-
-   - Placed by its centre, on the corner's diagonal. At 45 degrees each axis gets
-     the diagonal distance times cos(45), which is where the 0.7071 comes from.
-   - A band whose centre sits exactly `half-diagonal` from the corner only just
-     touches each picture edge. So the centre is pulled BACK by `overrun`, which
-     pushes the band's two ends past the top and left edges. The sign matters and
-     it is the opposite way round at first glance: adding the overrun leaves the
-     band sitting entirely inside the picture with both ends visible in mid-air,
-     which is what the first version did.
-   - The banner clips its own overflow, so those two ends disappear and the band is
-     left as a corner of a strip. That cut is the whole effect: a promotion ribbon
-     is a strip larger than the page, and only the clip can draw the two straight
-     lines along the picture's borders.
-   - The label stays at the band's centre, which is still inside the picture. Since
-     the band is symmetric about its centre and the corner cuts it equally at both
-     ends, the visible length runs from -d/cos45 to +d/cos45, so the centre is the
-     middle of the visible part too, and the word is not off to one side. */
-.game-channel-ribbon {
-  --ribbon-length: 305px;
-  --ribbon-thickness: 40px;
-  /* How far each end runs past the picture's edge, per axis. Small on purpose:
-     it only has to be positive for the cut to happen. */
-  --ribbon-overrun: 30px;
-  position: absolute;
-  top: calc(
-    (var(--ribbon-length) / 2 + var(--ribbon-thickness) / 2) * 0.7071 - var(--ribbon-overrun)
-  );
-  left: calc(
-    (var(--ribbon-length) / 2 + var(--ribbon-thickness) / 2) * 0.7071 - var(--ribbon-overrun)
-  );
-  z-index: 3;
-  display: flex;
+.game-channel-badge {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: var(--ribbon-length);
-  height: var(--ribbon-thickness);
-  transform-origin: 50% 50%;
-  transform: translate(-50%, -50%) rotate(-45deg);
-  font-size: 13px;
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #ffffff;
+  gap: 4px;
+  background: #22182ee6;
+  color: #e6c8ff;
+  border: 1px solid #b086cf;
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
-.game-channel-ribbon-alpha {
-  background: var(--ember);
+button.game-channel-badge:hover {
+  background: #49315a;
 }
 
-.game-channel-ribbon-beta {
-  background: var(--blue);
-}
-
-/* Channel picker. Anchored to the tools row, not the viewport, so it always
-   opens from the button that opened it. Opens upward and right-aligned: the
-   tools sit at the bottom of the action panel, so a menu below them has nowhere
-   to go and gets cut off by the page edge. */
 .game-channel-menu {
   position: absolute;
   bottom: calc(100% + 6px);
-  right: 0;
+  left: 0;
   z-index: 4;
   min-width: 190px;
   padding: var(--space-3);
@@ -939,20 +890,15 @@ input.pin-search {
   margin-left: 0;
 }
 
-/* Under the title, so the channel and the version read as one stamp on the
-   artwork instead of a chip a row away from the name it describes. Mono, because
-   a version is a literal identifier. */
 .game-detail-version {
-  display: inline-block;
-  white-space: nowrap;
-  color: rgba(255, 255, 255, 0.72);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: 0.06em;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #f1eff6;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
 }
-
-/* Label above value. Stacked pairs read as a small table, which is easier to
-   take in at a glance than a run of unlabelled values separated by dots. */
 .game-detail-stat {
   display: flex;
   flex-direction: column;
@@ -961,32 +907,24 @@ input.pin-search {
 }
 
 .game-detail-stat + .game-detail-stat {
-  margin-left: 18px;
+  margin-left: 0;
+  padding-left: 24px;
+  border-left: 1px solid var(--border-default);
 }
 
 .game-detail-stat-label {
-  font-size: 0.625rem;
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ink-muted);
-  opacity: 0.75;
+  font-size: 0.8125rem;
 }
 
 .game-detail-stat-value {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
   color: var(--ink-default);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.game-detail-stat-value svg {
-  opacity: 0.6;
-}
-
-/* Icon-led metadata chips. No labels: the icon carries the meaning. */
 .game-detail-chip {
   display: inline-flex;
   align-items: center;
@@ -1037,6 +975,7 @@ input.pin-search {
 }
 
 .game-detail-play-btn.action-green {
+  color: #07160d;
   background: var(--action);
 }
 
@@ -1063,9 +1002,6 @@ input.pin-search {
   display: flex;
   align-items: center;
   gap: var(--space-9);
-  /* Grows to fill the panel so .game-detail-version's margin-left:auto has room
-     to push it to the edge. Without it the row shrinks to its content and the
-     version sits directly beside "Last played". */
   flex: 1;
   min-width: 0;
 }

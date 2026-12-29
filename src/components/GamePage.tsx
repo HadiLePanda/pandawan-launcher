@@ -5,9 +5,8 @@ import {
   Download,
   RefreshCw,
   X,
-  SlidersHorizontal,
-  MoreVertical,
-  Clock,
+  ChevronDown,
+  MoreHorizontal,
   HardDrive,
   Newspaper,
 } from 'lucide-react';
@@ -84,6 +83,13 @@ function ChannelPicker({
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const menu = ref.current;
+    (
+      menu?.querySelector<HTMLButtonElement>('[aria-checked="true"]') ??
+      menu?.querySelector('button')
+    )?.focus();
+  }, []);
 
   useEffect(() => {
     // The trigger lives outside this menu, so a plain outside-click test treats
@@ -97,7 +103,10 @@ function ChannelPicker({
       if (!isInside(e.target)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKey);
@@ -141,6 +150,7 @@ function ChannelPicker({
             aria-checked={active}
             className={cn('game-channel-menu-item', active && 'game-channel-menu-item-active')}
             onClick={() => {
+              triggerRef.current?.focus();
               onChoose(channel);
               onClose();
             }}
@@ -194,6 +204,14 @@ export function GamePage({
   const channelTriggerRef = useRef<HTMLButtonElement>(null);
 
   const buildLabel = useBuildLabel(game);
+  const channels = availableChannelsFor(catalogChannel, game.info.availableChannels);
+  const canChoose = channels.length > 1 || !channels.includes(channel as Channel);
+  const channelName =
+    channel === 'alpha'
+      ? t('gamePage.channelMenu.alpha')
+      : channel === 'beta'
+        ? t('gamePage.channelMenu.beta')
+        : t('gamePage.channelMenu.stable');
   const isDownloading = game.status === 'downloading' || game.status === 'updating';
   const isRunning = game.status === 'running';
   const isInstalled = game.status === 'installed';
@@ -292,21 +310,43 @@ export function GamePage({
             <div className="game-detail-banner-scrim" />
             <div className="game-detail-banner-content">
               <h1 className="game-detail-title">{game.info.name}</h1>
-              <span className="game-detail-version">{buildLabel}</span>
-            </div>
-            {channel !== 'stable' && (
-              <span
-                className={cn(
-                  'game-channel-ribbon',
-                  channel === 'alpha' && 'game-channel-ribbon-alpha',
-                  channel === 'beta' && 'game-channel-ribbon-beta'
+              <div className="game-detail-version">
+                {canChoose ? (
+                  <button
+                    type="button"
+                    ref={channelTriggerRef}
+                    onClick={() => setIsChannelOpen((open) => !open)}
+                    className="game-channel-badge"
+                    aria-label={`${t('gamePage.channelMenu.title')} ${channelName}`}
+                    aria-haspopup="menu"
+                    aria-expanded={isChannelOpen}
+                  >
+                    {channelName}
+                    <ChevronDown size={14} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <span className="game-channel-badge">{channelName}</span>
                 )}
-              >
-                {channel === 'alpha'
-                  ? t('gamePage.channelMenu.alpha')
-                  : t('gamePage.channelMenu.beta')}
-              </span>
-            )}
+                {canChoose && isChannelOpen && (
+                  <ChannelPicker
+                    gameId={game.info.id}
+                    currentChannel={channel}
+                    catalogChannel={catalogChannel}
+                    availableChannels={channels}
+                    triggerRef={channelTriggerRef}
+                    onChoose={onChannelChange}
+                    onClose={() => setIsChannelOpen(false)}
+                  />
+                )}
+                <span className="selectable">
+                  {game.installation && game.installation.channel !== channel
+                    ? t('gamePage.installedBuild', { build: buildLabel })
+                    : channel !== game.info.channel && !game.installation
+                      ? ''
+                      : buildLabel}
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="game-detail-action-panel">
@@ -387,7 +427,6 @@ export function GamePage({
                     <div className="game-detail-stat">
                       <span className="game-detail-stat-label">{t('gamePage.playtimeLabel')}</span>
                       <span className="game-detail-stat-value">
-                        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                         {formatPlaytime(game.installation.total_playtime_seconds)}
                       </span>
                     </div>
@@ -406,32 +445,6 @@ export function GamePage({
               </div>
             </div>
             <div className="game-detail-panel-tools">
-              <button
-                type="button"
-                ref={channelTriggerRef}
-                onClick={() => setIsChannelOpen((open) => !open)}
-                className="game-detail-menu-btn"
-                title={t('gamePage.channelMenu.title')}
-                aria-label={t('gamePage.channelMenu.title')}
-                aria-haspopup="menu"
-                aria-expanded={isChannelOpen}
-              >
-                <SlidersHorizontal className="w-5 h-5" />
-              </button>
-              {isChannelOpen && (
-                <ChannelPicker
-                  gameId={game.info.id}
-                  currentChannel={channel}
-                  catalogChannel={catalogChannel}
-                  availableChannels={availableChannelsFor(
-                    catalogChannel,
-                    game.info.availableChannels
-                  )}
-                  triggerRef={channelTriggerRef}
-                  onChoose={onChannelChange}
-                  onClose={() => setIsChannelOpen(false)}
-                />
-              )}
               <button
                 type="button"
                 ref={menuTriggerRef}
@@ -454,7 +467,7 @@ export function GamePage({
                 aria-haspopup="menu"
                 aria-expanded={menuAnchor !== null}
               >
-                <MoreVertical className="w-5 h-5" />
+                <MoreHorizontal className="w-5 h-5" />
               </button>
             </div>
           </div>

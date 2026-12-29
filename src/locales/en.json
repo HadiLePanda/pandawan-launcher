@@ -59,6 +59,7 @@
   "gamePage": {
     "availableElsewhere": "Available on {{platforms}}",
     "buildLabel": "{{version}} · Build {{build}}",
+    "installedBuild": "Installed {{build}}",
     "channelMenu": {
       "alpha": "Alpha",
       "beta": "Beta",

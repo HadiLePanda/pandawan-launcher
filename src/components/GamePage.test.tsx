@@ -58,6 +58,20 @@ function render(game: Game, news: NewsItem[] = []) {
 }
 
 describe('game page', () => {
+  it('only offers a channel menu when a different channel is available', () => {
+    expect(render(installed)).not.toContain('aria-label="Channel Alpha"');
+    const html = render({
+      ...installed,
+      info: { ...installed.info, availableChannels: ['alpha', 'beta'] },
+    });
+    expect(html).toContain('aria-label="Channel Alpha"');
+    expect(html).toContain('aria-haspopup="menu"');
+  });
+  it('identifies the installed build when a different channel is selected', () => {
+    expect(render({ ...installed, info: { ...installed.info, channel: 'beta' } })).toContain(
+      'Installed 1.0.0-alpha.1 · Build 3'
+    );
+  });
   it('shows the installed build while an update is available', () => {
     const html = render({ ...installed, hasUpdate: true });
     expect(html).toContain('1.0.0-alpha.1 · Build 3');
