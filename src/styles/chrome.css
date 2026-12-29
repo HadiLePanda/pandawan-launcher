@@ -47,12 +47,12 @@
 .games-bar-icon {
   position: relative;
   gap: 9px;
-  padding-inline: 14px;
+  padding-inline: 16px;
   height: 100%;
-  border-radius: 0;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: transparent;
-  border: 2px solid transparent;
+  border: none;
   opacity: 0.55;
   filter: grayscale(60%);
   transition:
@@ -94,7 +94,7 @@
 
 .games-bar-icon.selected,
 .games-bar-icon.selected:hover {
-  background: color-mix(in srgb, var(--ink-default) 13%, var(--surface-default));
+  background: color-mix(in srgb, var(--ink-default) 10%, var(--surface-default));
   color: var(--ink-default);
   opacity: 1;
   filter: none;
@@ -104,8 +104,13 @@
   color: var(--action);
   fill: color-mix(in srgb, var(--action) 22%, transparent);
 }
-.games-bar-icon.selected .games-bar-label {
-  font-weight: var(--weight-bold);
+.games-bar-library {
+  width: 54px;
+  padding: 0;
+}
+.games-bar-icon:focus-visible,
+.games-bar-add:focus-visible {
+  outline-offset: -3px;
 }
 .games-bar-icon:not(.selected):not(:hover) .games-bar-label {
   color: var(--ink-muted);
@@ -140,7 +145,7 @@
   position: relative;
   width: 54px;
   height: 100%;
-  border-radius: 0;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;

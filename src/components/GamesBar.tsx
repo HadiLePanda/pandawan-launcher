@@ -97,16 +97,18 @@ export function GamesBar({
       <div className="games-bar-item">
         <button
           type="button"
-          className={['games-bar-icon', 'installed', isOverviewSelected ? 'selected' : ''].join(
-            ' '
-          )}
+          className={[
+            'games-bar-icon',
+            'games-bar-library',
+            'installed',
+            isOverviewSelected ? 'selected' : '',
+          ].join(' ')}
           aria-label={t('gamesBar.allGames')}
           title={t('gamesBar.allGames')}
           aria-pressed={isOverviewSelected}
           onClick={() => onSelect(null)}
         >
           <LayoutGrid className="library-grid-icon" size={21} aria-hidden="true" />
-          <span className="games-bar-label">{t('gamesBar.allGames')}</span>
         </button>
       </div>
       {visibleGames.length > 0 && <div className="games-bar-divider" aria-hidden="true" />}

@@ -154,7 +154,8 @@ it('labels the library and pinned games and keeps the overflow count', () => {
   );
   expect(html).toContain('library-grid-icon');
   expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-  expect(html).toContain('>All Games</span>');
+  expect(html).toContain('aria-label="All Games"');
+  expect(html).not.toContain('>All Games</span>');
   expect(html).toContain('>Demo 0</span>');
   expect(html).not.toContain('Demo 7');
   expect(html).toContain('+1');
@@ -198,6 +199,7 @@ it('keeps the library card focused on cover, name and genres', () => {
     />
   );
   expect(html).toContain('Party');
+  expect(html).not.toContain('title=');
   expect(html).toContain('Demo');
   expect(html).not.toContain('alpha');
   expect(html).not.toContain('news-feed');
