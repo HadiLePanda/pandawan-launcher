@@ -6,7 +6,6 @@ import type { GameInfo } from '@/types';
 
 interface GamesBarProps {
   games: GameInfo[];
-  installedIds: Set<string>;
   unpinnedGameIds: string[];
   selectedGameId: string | null;
   onSelect: (gameId: string | null) => void;
@@ -25,13 +24,11 @@ const MAX_VISIBLE = 7;
 /** One pinned game. Holds its own art-failure state so a dead URL falls back. */
 function GamesBarGameButton({
   game,
-  installed,
   selected,
   onSelect,
   onContextMenu,
 }: {
   game: GameInfo;
-  installed: boolean;
   selected: boolean;
   onSelect: (gameId: string) => void;
   onContextMenu: (e: React.MouseEvent, gameId: string) => void;
@@ -42,16 +39,11 @@ function GamesBarGameButton({
     <div className="games-bar-item">
       <button
         type="button"
-        className={[
-          'games-bar-icon',
-          installed ? 'installed' : '',
-          selected ? 'selected' : '',
-        ].join(' ')}
+        className="games-bar-icon"
         data-art-failed={artFailed ? 'true' : undefined}
         aria-label={game.name}
         title={game.name}
         aria-pressed={selected}
-        aria-current={installed ? 'true' : undefined}
         onClick={() => onSelect(game.id)}
         onContextMenu={(e) => onContextMenu(e, game.id)}
       >
@@ -72,7 +64,6 @@ function GamesBarGameButton({
 
 export function GamesBar({
   games,
-  installedIds,
   unpinnedGameIds,
   selectedGameId,
   onSelect,
@@ -93,12 +84,7 @@ export function GamesBar({
       <div className="games-bar-item">
         <button
           type="button"
-          className={[
-            'games-bar-icon',
-            'games-bar-library',
-            'installed',
-            selectedGameId === null ? 'selected' : '',
-          ].join(' ')}
+          className="games-bar-icon games-bar-library"
           aria-label={t('gamesBar.allGames')}
           title={t('gamesBar.allGames')}
           aria-pressed={selectedGameId === null}
@@ -112,7 +98,6 @@ export function GamesBar({
         <GamesBarGameButton
           key={game.id}
           game={game}
-          installed={installedIds.has(game.id)}
           selected={selectedGameId === game.id}
           onSelect={onSelect}
           onContextMenu={onContextMenu}

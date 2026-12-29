@@ -144,7 +144,6 @@ it('labels the library and pinned games and keeps the overflow count', () => {
   const html = renderToStaticMarkup(
     <GamesBar
       games={games}
-      installedIds={new Set(['0'])}
       unpinnedGameIds={[]}
       selectedGameId="0"
       onSelect={action}
@@ -153,6 +152,9 @@ it('labels the library and pinned games and keeps the overflow count', () => {
     />
   );
   expect(html).toContain('library-grid-icon');
+  expect(html).not.toContain('aria-current');
+  expect(html).toMatch(/aria-label="Demo 0"[^>]*aria-pressed="true"/);
+  expect(html).toMatch(/aria-label="Demo 1"[^>]*aria-pressed="false"/);
   expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   expect(html).toContain('aria-label="All Games"');
   expect(html).toContain('>All Games</span>');

@@ -725,7 +725,6 @@ function App() {
       {nav.showsGamesBar(surface) && (
         <GamesBar
           games={pinnedGames}
-          installedIds={installedIds}
           unpinnedGameIds={unpinnedGameIds}
           selectedGameId={selectedGameId}
           onSelect={handleSelectGameIcon}

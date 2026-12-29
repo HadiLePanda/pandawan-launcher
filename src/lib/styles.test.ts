@@ -169,7 +169,7 @@ describe('launcher stylesheet', () => {
   });
 });
 
-it('underlines the active section and keeps connected game tabs aligned', () => {
+it('underlines the active section and keeps detached game tabs aligned', () => {
   const css = postcss.parse(
     ['base.css', 'chrome.css', 'design-system.css']
       .map((f) => readFileSync(path.join(stylesDir, f), 'utf8'))
@@ -197,7 +197,13 @@ it('underlines the active section and keeps connected game tabs aligned', () => 
   expect(values.get('.library-grid-icon/fill')).toBe('currentColor');
   expect(values.get('.light .library-grid-icon/color')).toBe('var(--ink-muted)');
   for (const selector of ['.games-bar-icon', '.games-bar-add'])
-    expect(values.get(selector + '/border-radius')).toBe('var(--radius-md) var(--radius-md) 0 0');
+    expect(values.get(selector + '/border-radius')).toBe('var(--radius-md)');
+  expect(values.get('.games-bar/border-bottom')).toBeUndefined();
+  expect(values.get('.games-bar/padding')).toBe('11px 12px');
+  expect(values.get('.games-bar-icon/filter')).toBeUndefined();
+  expect(
+    values.get(".games-bar-icon:not(.games-bar-library)[aria-pressed='true']/background")
+  ).toBe('var(--selected-tab)');
   for (const selector of ['.games-bar-library', '.nav-library-column'])
     expect(values.get(selector + '/width')).toBe('var(--library-width)');
 });
