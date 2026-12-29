@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
+import { useLauncherStore } from './store';
 import { logger } from './logger';
 import { commands } from './commands';
 import i18n from './i18n';
@@ -144,9 +145,37 @@ export async function checkForUpdatesOnStartup(
   return status;
 }
 
+// On Windows install() starts NSIS and exits the launcher immediately.
+function gamesBusy() {
+  const { games, activeDownloads, pendingUninstalls } = useLauncherStore.getState();
+  return (
+    pendingUninstalls > 0 ||
+    activeDownloads.size > 0 ||
+    games.some(({ status }) => status !== 'installed' && status !== 'not_installed')
+  );
+}
+
+async function installWhenIdle(update: Update) {
+  while (gamesBusy()) {
+    await new Promise<void>((resolve) => {
+      const unsubscribe = useLauncherStore.subscribe(() => {
+        if (gamesBusy()) return;
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+  useLauncherStore.setState({ installingLauncher: true });
+  try {
+    await update.install();
+  } finally {
+    useLauncherStore.setState({ installingLauncher: false });
+  }
+}
+
 export async function downloadAndInstall(): Promise<void> {
   const update = pendingUpdate;
-  if (!update || useUpdaterStore.getState().status === 'downloading') {
+  if (!update || useUpdaterStore.getState().status !== 'available') {
     return;
   }
 
@@ -158,7 +187,7 @@ export async function downloadAndInstall(): Promise<void> {
   });
   syncTrayUpdateState('downloading');
   try {
-    await update.downloadAndInstall((event) => {
+    await update.download((event) => {
       switch (event.event) {
         case 'Started':
           useUpdaterStore.setState({
@@ -175,12 +204,13 @@ export async function downloadAndInstall(): Promise<void> {
           break;
       }
     });
+    await installWhenIdle(update);
     logger.info('Launcher update installed, restart required');
     useUpdaterStore.setState({ status: 'ready', dismissed: false });
     syncTrayUpdateState('ready');
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    logger.error('Launcher update download failed', { error: message });
+    logger.error('Launcher update failed', { error: message });
     // Back to available so the user can retry.
     useUpdaterStore.setState({ status: 'available', error: message, dismissed: false });
     syncTrayUpdateState('available');

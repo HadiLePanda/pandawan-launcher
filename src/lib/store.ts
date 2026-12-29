@@ -52,6 +52,8 @@ type SetState = (fn: (state: LauncherState) => Partial<LauncherState>) => void;
 type GetState = () => LauncherState;
 
 interface LauncherState {
+  installingLauncher: boolean;
+  pendingUninstalls: number;
   games: Game[];
   news: NewsItem[];
   error: string | null;
@@ -115,6 +117,8 @@ interface LauncherState {
 }
 
 export const useLauncherStore = create<LauncherState>((set, get) => ({
+  installingLauncher: false,
+  pendingUninstalls: 0,
   games: [],
   news: [],
   error: null,
@@ -336,14 +340,17 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
   },
 
   installGame: async (gameId, channel) => {
+    if (get().installingLauncher) return;
     await runPatchFlow(get, set, gameId, channel, 'downloading');
   },
 
   updateGame: async (gameId, channel) => {
+    if (get().installingLauncher) return;
     await runPatchFlow(get, set, gameId, channel, 'updating');
   },
 
   launchGame: async (gameId) => {
+    if (get().installingLauncher) return;
     const game = get().games.find((g) => g.info.id === gameId);
     if (!game?.installation || game.status !== 'installed') return;
     const { updateGameStatus, channelFor } = get();
@@ -380,12 +387,16 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
   },
 
   uninstallGame: async (gameId) => {
+    if (get().installingLauncher) return;
     const { updateGameStatus } = get();
     try {
+      set((state) => ({ pendingUninstalls: state.pendingUninstalls + 1 }));
       await gameService.uninstallGame(gameId);
       updateGameStatus(gameId, 'not_installed');
     } catch (err) {
       handleStoreError(err, set, 'uninstallGame');
+    } finally {
+      set((state) => ({ pendingUninstalls: state.pendingUninstalls - 1 }));
     }
   },
 
@@ -551,7 +562,7 @@ async function runPatchFlow(
       checkedManifest
     );
 
-    updateGameStatus(gameId, 'installed', installation);
+    updateGameStatus(gameId, checkedManifest ? 'checking' : 'installed', installation);
     set((state) => ({
       games: state.games.map((g) =>
         g.info.id === gameId

@@ -14,7 +14,8 @@ function makeUpdate(overrides?: Record<string, unknown>) {
   return {
     version: '0.2.0',
     currentVersion: '0.1.0',
-    downloadAndInstall: vi.fn(async () => {}),
+    download: vi.fn(async () => {}),
+    install: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
     ...overrides,
   };
@@ -151,9 +152,52 @@ describe('updater-service', () => {
   });
 
   describe('downloadAndInstall', () => {
+    it.each(['checking', 'running', 'downloading', 'updating'] as const)(
+      'waits for a game that becomes %s during download',
+      async (status) => {
+        const { useLauncherStore: store } = await import('./store');
+        const update = makeUpdate({
+          download: vi.fn(async () => {
+            store.setState({ games: [{ status } as import('@/types').Game] });
+          }),
+        });
+        (check as Mock).mockResolvedValue(update);
+        const install = service.checkForUpdatesOnStartup({ autoInstall: () => true });
+        await vi.waitFor(() => expect(update.download).toHaveBeenCalled());
+        expect(update.install).not.toHaveBeenCalled();
+        store.setState({ games: [] });
+        await install;
+        expect(update.install).toHaveBeenCalledTimes(1);
+        expect(store.getState().installingLauncher).toBe(false);
+      }
+    );
+
+    it('waits for outstanding writes and unlocks after an installer error', async () => {
+      const { useLauncherStore: store } = await import('./store');
+      store.setState({ pendingUninstalls: 1 });
+      const update = makeUpdate({
+        install: vi.fn(async () => {
+          expect(store.getState().installingLauncher).toBe(true);
+          throw new Error('installation failed');
+        }),
+      });
+      (check as Mock).mockResolvedValue(update);
+      await service.checkForUpdates();
+      const run = service.downloadAndInstall();
+      await vi.waitFor(() => expect(update.download).toHaveBeenCalled());
+      expect(update.install).not.toHaveBeenCalled();
+      store.setState({ pendingUninstalls: 0 });
+      await run;
+      expect(store.getState().installingLauncher).toBe(false);
+      expect(service.useUpdaterStore.getState()).toMatchObject({
+        status: 'available',
+        error: 'installation failed',
+      });
+    });
+
     it('tracks progress events and becomes ready when finished', async () => {
       const update = makeUpdate({
-        downloadAndInstall: vi.fn(async (onEvent?: (event: unknown) => void) => {
+        download: vi.fn(async (onEvent?: (event: unknown) => void) => {
           onEvent?.({ event: 'Started', data: { contentLength: 100 } });
           onEvent?.({ event: 'Progress', data: { chunkLength: 40 } });
           onEvent?.({ event: 'Progress', data: { chunkLength: 60 } });
@@ -166,7 +210,7 @@ describe('updater-service', () => {
 
       await service.downloadAndInstall();
 
-      expect(update.downloadAndInstall).toHaveBeenCalledTimes(1);
+      expect(update.download).toHaveBeenCalledTimes(1);
       const state = service.useUpdaterStore.getState();
       expect(state.status).toBe('ready');
       expect(state.downloadedBytes).toBe(100);
@@ -177,7 +221,7 @@ describe('updater-service', () => {
     it('returns to available when the download fails', async () => {
       (check as Mock).mockResolvedValue(
         makeUpdate({
-          downloadAndInstall: vi.fn(async () => {
+          download: vi.fn(async () => {
             throw new Error('signature mismatch');
           }),
         })
@@ -202,7 +246,7 @@ describe('updater-service', () => {
 
     it('is a no-op while a download is already running', async () => {
       const update = makeUpdate({
-        downloadAndInstall: vi.fn(async () => {}),
+        download: vi.fn(async () => {}),
       });
       (check as Mock).mockResolvedValue(update);
       await service.checkForUpdates();
@@ -210,7 +254,7 @@ describe('updater-service', () => {
 
       await service.downloadAndInstall();
 
-      expect(update.downloadAndInstall).not.toHaveBeenCalled();
+      expect(update.download).not.toHaveBeenCalled();
     });
   });
 
@@ -270,7 +314,7 @@ describe('updater-service', () => {
       const result = await service.checkForUpdatesOnStartup({ autoInstall: () => false });
 
       expect(result).toBe('available');
-      expect(update.downloadAndInstall).not.toHaveBeenCalled();
+      expect(update.download).not.toHaveBeenCalled();
       expect(service.useUpdaterStore.getState().status).toBe('available');
     });
 
@@ -280,7 +324,7 @@ describe('updater-service', () => {
 
       await service.checkForUpdatesOnStartup({ autoInstall: () => true });
 
-      expect(update.downloadAndInstall).toHaveBeenCalledTimes(1);
+      expect(update.download).toHaveBeenCalledTimes(1);
       expect(service.useUpdaterStore.getState().status).toBe('ready');
     });
 
@@ -299,7 +343,7 @@ describe('updater-service', () => {
       resolveCheck(update);
       await started;
 
-      expect(update.downloadAndInstall).toHaveBeenCalledTimes(1);
+      expect(update.download).toHaveBeenCalledTimes(1);
     });
 
     it('does not download when the check finds nothing', async () => {
