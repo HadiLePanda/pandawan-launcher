@@ -205,7 +205,7 @@ it('underlines the active section and joins both selected tab types to the page'
   expect(values.get(selected + '/height')).toBe('100%');
   expect(values.get(selected + '/padding-bottom')).toBe('11px');
   expect(values.get(selected + '/background')).toBe(
-    'linear-gradient(var(--selected-tab) 45%, var(--canvas-default))'
+    'linear-gradient(var(--selected-tab), var(--canvas-default) 90%)'
   );
   for (const selector of ['.games-bar-library', '.nav-library-column'])
     expect(values.get(selector + '/width')).toBe('var(--library-width)');

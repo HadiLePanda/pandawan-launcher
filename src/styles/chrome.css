@@ -69,8 +69,29 @@
   height: 100%;
   padding-bottom: 11px;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: linear-gradient(var(--selected-tab) 45%, var(--canvas-default));
+  background: linear-gradient(var(--selected-tab), var(--canvas-default) 90%);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 14%);
   color: var(--ink-default);
+}
+
+.games-bar-item:has([aria-pressed='true'])::before,
+.games-bar-item:has([aria-pressed='true'])::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  background: radial-gradient(circle at top left, transparent 7px, var(--canvas-default) 8px);
+}
+
+.games-bar-item:has([aria-pressed='true'])::before {
+  right: 100%;
+}
+
+.games-bar-item:has([aria-pressed='true'])::after {
+  left: 100%;
+  transform: scaleX(-1);
 }
 
 .library-grid-icon {
