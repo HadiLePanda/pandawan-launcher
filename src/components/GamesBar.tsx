@@ -9,7 +9,6 @@ interface GamesBarProps {
   installedIds: Set<string>;
   unpinnedGameIds: string[];
   selectedGameId: string | null;
-  isOverviewSelected: boolean;
   onSelect: (gameId: string | null) => void;
   onContextMenu: (e: React.MouseEvent, gameId: string) => void;
   onOpenPins: () => void;
@@ -51,8 +50,6 @@ function GamesBarGameButton({
         data-art-failed={artFailed ? 'true' : undefined}
         aria-label={game.name}
         title={game.name}
-        // Installed is opacity and greyscale, selected is a blue underline. Both are
-        // colour alone, so both states are stated rather than only drawn.
         aria-pressed={selected}
         aria-current={installed ? 'true' : undefined}
         onClick={() => onSelect(game.id)}
@@ -78,7 +75,6 @@ export function GamesBar({
   installedIds,
   unpinnedGameIds,
   selectedGameId,
-  isOverviewSelected,
   onSelect,
   onContextMenu,
   onOpenPins,
@@ -101,14 +97,15 @@ export function GamesBar({
             'games-bar-icon',
             'games-bar-library',
             'installed',
-            isOverviewSelected ? 'selected' : '',
+            selectedGameId === null ? 'selected' : '',
           ].join(' ')}
           aria-label={t('gamesBar.allGames')}
           title={t('gamesBar.allGames')}
-          aria-pressed={isOverviewSelected}
+          aria-pressed={selectedGameId === null}
           onClick={() => onSelect(null)}
         >
-          <LayoutGrid className="library-grid-icon" size={21} aria-hidden="true" />
+          <LayoutGrid className="library-grid-icon" size={20} aria-hidden="true" />
+          <span className="games-bar-label">{t('gamesBar.allGames')}</span>
         </button>
       </div>
       {visibleGames.map((game) => (

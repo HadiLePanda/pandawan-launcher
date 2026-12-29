@@ -169,15 +169,20 @@ describe('launcher stylesheet', () => {
   });
 });
 
-it('rounds only the outside of the continuous games bar', () => {
-  const css = postcss.parse(readFileSync(path.join(stylesDir, 'chrome.css'), 'utf8'));
-  const radius = new Map<string, string>();
+it('joins the selected tabs to the row below with aligned library columns', () => {
+  const css = postcss.parse(
+    ['chrome.css', 'design-system.css']
+      .map((f) => readFileSync(path.join(stylesDir, f), 'utf8'))
+      .join('\n')
+  );
+  const values = new Map<string, string>();
   css.walkRules((rule) => {
-    rule.walkDecls('border-radius', (decl) => {
-      radius.set(rule.selector, decl.value);
+    rule.walkDecls((d) => {
+      values.set(rule.selector + '/' + d.prop, d.value);
     });
   });
-  expect(radius.get('.games-bar')).toBe('var(--radius-md)');
-  for (const selector of ['.games-bar-icon', '.games-bar-add'])
-    expect(radius.get(selector)).toBe('0');
+  for (const selector of ['.games-bar-icon', '.games-bar-add', '.nav-tab'])
+    expect(values.get(selector + '/border-radius')).toBe('var(--radius-md) var(--radius-md) 0 0');
+  for (const selector of ['.games-bar-library', '.nav-library-column'])
+    expect(values.get(selector + '/width')).toBe('var(--library-width)');
 });

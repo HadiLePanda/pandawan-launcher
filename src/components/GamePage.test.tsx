@@ -147,7 +147,6 @@ it('labels the library and pinned games and keeps the overflow count', () => {
       installedIds={new Set(['0'])}
       unpinnedGameIds={[]}
       selectedGameId="0"
-      isOverviewSelected={false}
       onSelect={action}
       onContextMenu={action}
       onOpenPins={action}
@@ -156,7 +155,7 @@ it('labels the library and pinned games and keeps the overflow count', () => {
   expect(html).toContain('library-grid-icon');
   expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   expect(html).toContain('aria-label="All Games"');
-  expect(html).not.toContain('>All Games</span>');
+  expect(html).toContain('>All Games</span>');
   expect(html).toContain('>Demo 0</span>');
   expect(html).not.toContain('Demo 7');
   expect(html).toContain('+1');

@@ -306,36 +306,36 @@ export function MainNav({
     // The interactive clusters opt out with .no-drag, so this only widens the
     // grab area between the logo and the right-hand buttons.
     <div className="main-nav" data-tauri-drag-region>
-      <div className="cluster cluster-md no-drag">
-        {/* Aligned above the "All games" grid button in the bar below, so the two
-            read as a single column. See .app-logo for the offset arithmetic. */}
-        <div className="app-logo">
-          <img src="/orbit.svg" alt="Pandawan Launcher" className="app-logo-image" />
-        </div>
-        <div className="nav-arrows">
-          <button
-            type="button"
-            className="nav-arrow"
-            onClick={onNavigatePrev}
-            disabled={!canNavigatePrev}
-            aria-label={t('topBar.previous')}
-            title={t('topBar.previous')}
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            className="nav-arrow"
-            onClick={onNavigateNext}
-            disabled={!canNavigateNext}
-            aria-label={t('topBar.next')}
-            title={t('topBar.next')}
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+      <div className="cluster no-drag">
+        <div className="nav-library-column">
+          <div className="app-logo">
+            <img src="/orbit.svg" alt="Pandawan Launcher" className="app-logo-image" />
+          </div>
+          <div className="nav-arrows">
+            <button
+              type="button"
+              className="nav-arrow"
+              onClick={onNavigatePrev}
+              disabled={!canNavigatePrev}
+              aria-label={t('topBar.previous')}
+              title={t('topBar.previous')}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              className="nav-arrow"
+              onClick={onNavigateNext}
+              disabled={!canNavigateNext}
+              aria-label={t('topBar.next')}
+              title={t('topBar.next')}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
         <nav
-          className="cluster cluster-lg"
+          className="nav-sections"
           role="tablist"
           aria-label={t('topBar.mainNavigation')}
           onKeyDown={(e) => {

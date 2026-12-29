@@ -92,3 +92,7 @@ export function closeArticle(history: NavHistory): NavHistory {
   const previous = goBack(history);
   return sameEntry(current(previous), entry) ? previous : replaceEntry(history, entry);
 }
+
+export function showsGamesBar(entry: NavEntry): boolean {
+  return entry.view === 'games' && !entry.article;
+}

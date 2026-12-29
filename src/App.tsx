@@ -741,20 +741,17 @@ function App() {
         gameRunning={isGameRunning}
       />
 
-      {/* Shown in every view, not just the games grid. News and the store are
-          navigated from a game's page, so hiding the pinned rail there meant
-          losing the way back to a game and forcing a round trip through the
-          nav every time. */}
-      <GamesBar
-        games={pinnedGames}
-        installedIds={installedIds}
-        unpinnedGameIds={unpinnedGameIds}
-        selectedGameId={selectedGameId}
-        isOverviewSelected={activeView === 'games' && selectedGameId === null}
-        onSelect={handleSelectGameIcon}
-        onContextMenu={handleContextMenu}
-        onOpenPins={() => setIsPinsOpen(true)}
-      />
+      {nav.showsGamesBar(surface) && (
+        <GamesBar
+          games={pinnedGames}
+          installedIds={installedIds}
+          unpinnedGameIds={unpinnedGameIds}
+          selectedGameId={selectedGameId}
+          onSelect={handleSelectGameIcon}
+          onContextMenu={handleContextMenu}
+          onOpenPins={() => setIsPinsOpen(true)}
+        />
+      )}
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <UpdateBanner />

@@ -27,13 +27,6 @@ Component Design System
 .cluster-sm {
   gap: 0.75rem;
 }
-.cluster-md {
-  gap: 1rem;
-}
-.cluster-lg {
-  gap: 1.25rem;
-}
-
 /* ----- Typography ----- */
 
 .title-2 {
@@ -279,16 +272,19 @@ Component Design System
   align-items: center;
 }
 
-/* The launcher mark, left of the < > arrows and directly above the "All games"
-   grid button in the bar below.
-
-   Alignment arithmetic: the games bar's own margin (14px) plus padding (12px)
-   puts its first icon's left edge at 26px, and the item is exactly the icon's
-   width because the hover tip is absolutely positioned. This nav has 12px of
-   its own padding, so the margin that lands the mark at 26px is 26 - 12 = 14px.
-
-   Both boxes are 44px, so their edges line up rather than just their left
-   sides. */
+.nav-library-column {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  width: var(--library-width);
+}
+.nav-sections {
+  display: flex;
+  align-self: flex-end;
+}
+.main-nav > .cluster {
+  height: 100%;
+}
 .app-logo {
   width: 44px;
   height: 44px;
@@ -298,7 +294,6 @@ Component Design System
   justify-content: center;
   flex-shrink: 0;
   overflow: hidden;
-  margin-left: var(--space-7);
 }
 
 .app-logo-image {
@@ -307,8 +302,6 @@ Component Design System
   object-fit: contain;
 }
 
-/* No left margin: .cluster-md's 1rem gap already separates the mark from the
-   arrows, and stacking both pushed them ~36px apart. */
 .nav-arrows {
   display: flex;
   gap: var(--space-1);
@@ -341,42 +334,24 @@ Component Design System
 }
 
 .nav-tab {
-  position: relative;
   height: 48px;
-  display: flex;
-  align-items: center;
-  padding: 0;
-  font-size: var(--text-md);
+  padding: 0 16px;
   color: var(--ink-muted);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: color var(--ease-hover);
-}
-
-.nav-tab-active {
-  color: var(--blue);
+  font-size: var(--text-md);
   font-weight: var(--weight-medium);
+  border: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: transparent;
+  cursor: pointer;
 }
-
-.nav-tab::after {
-  content: '';
-  position: absolute;
-  bottom: 8px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--blue);
-  opacity: 0;
-  transform: scaleX(0.6);
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
+.nav-tab:hover {
+  background: var(--surface-hover);
+  color: var(--ink-default);
 }
-
-.nav-tab-active::after {
-  opacity: 1;
-  transform: scaleX(1);
+.nav-tab-active,
+.nav-tab-active:hover {
+  background: var(--surface-default);
+  color: var(--ink-default);
 }
 
 .icon-btn {
@@ -489,13 +464,6 @@ Component Design System
   font-size: 12px;
   font-weight: var(--weight-semibold);
   line-height: 1;
-}
-
-/* Downloads count and the "catalog changed" dot on the nav tab. */
-.nav-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
 }
 
 /* Slow rotation to read as "there is something to pull", without implying work

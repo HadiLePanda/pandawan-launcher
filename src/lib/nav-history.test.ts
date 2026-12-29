@@ -11,6 +11,7 @@ import {
   push,
   replaceEntry,
   sameEntry,
+  showsGamesBar,
   type NavEntry,
   type NavHistory,
 } from './nav-history';
@@ -146,4 +147,12 @@ it('returns from an article without adding a duplicate history stop', () => {
   expect(current(goBack(result))).toEqual(HOME);
   expect(current(goForward(result))).toEqual(ARTICLE);
   expect(current(closeArticle(initialHistory(ARTICLE)))).toEqual(GAME);
+});
+
+it('only shows game shortcuts on the library and game pages', () => {
+  expect(showsGamesBar(HOME)).toBe(true);
+  expect(showsGamesBar(GAME)).toBe(true);
+  expect(showsGamesBar(ARTICLE)).toBe(false);
+  for (const view of ['news', 'store', 'downloads', 'notifications'] as const)
+    expect(showsGamesBar({ ...GAME, view })).toBe(false);
 });
