@@ -1005,7 +1005,7 @@ button.game-channel-badge:hover {
 }
 
 .game-detail-play-btn.action-blue {
-  background: var(--blue);
+  background-color: var(--blue);
 }
 
 /* No build for this OS: the button states a fact rather than offering an action. */
@@ -1016,7 +1016,7 @@ button.game-channel-badge:hover {
 }
 
 .game-detail-play-btn.action-blue:hover:not(:disabled) {
-  background: var(--blue-hover);
+  background-color: var(--blue-hover);
 }
 
 .game-detail-meta {

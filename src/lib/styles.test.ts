@@ -236,3 +236,14 @@ it('shows a neutral keyboard focus ring without a persistent blue select border'
   expect(outlines).toContain('2px solid var(--ink-muted)');
   expect(outlines).not.toContain('2px solid var(--accent)');
 });
+
+it('keeps the transfer progress image when the button colour changes', () => {
+  const css = parseStylesheet();
+  const backgrounds: string[] = [];
+  css.walkRules(/^\.game-detail-play-btn\.action-blue/, (rule) => {
+    rule.walkDecls(/^background/, (d) => {
+      backgrounds.push(d.prop);
+    });
+  });
+  expect(backgrounds).toEqual(['background-color', 'background-color']);
+});
