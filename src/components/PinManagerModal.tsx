@@ -66,7 +66,6 @@ export function PinManagerModal({
               <Search className="pin-search-icon" aria-hidden="true" />
               <input
                 type="search"
-                aria-label={t('pinModal.searchPlaceholder')}
                 placeholder={t('pinModal.searchPlaceholder')}
                 aria-label={t('pinModal.searchPlaceholder')}
                 value={searchQuery}
