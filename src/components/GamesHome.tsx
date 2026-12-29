@@ -57,7 +57,6 @@ function GameCard({
   onContextMenu?: (e: React.MouseEvent, gameId: string) => void;
 }) {
   const { t } = useTranslation();
-  const isInstalled = game.status === 'installed';
   const genres = game.info.genre.join(', ');
   // A game with no build for this OS is still listed, greyed. Hiding it would
   // leave a Mac player wondering where Example Game went; showing it as normal would
@@ -69,11 +68,7 @@ function GameCard({
       type="button"
       onClick={onClick}
       onContextMenu={(e) => onContextMenu?.(e, game.info.id)}
-      className={cn(
-        'game-card',
-        !isInstalled && 'game-card-uninstalled',
-        unavailable && 'game-card-unavailable'
-      )}
+      className={cn('game-card', unavailable && 'game-card-unavailable')}
       // Unavailable is opacity and desaturation only, so without a stated reason the
       // greyed card is just a dim card to anyone not reading the colour.
       aria-disabled={unavailable}

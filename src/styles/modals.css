@@ -520,15 +520,8 @@
     filter 0.2s ease;
 }
 
-.game-card-uninstalled {
-  opacity: 0.55;
-  filter: grayscale(60%);
-}
-
 .game-card:hover {
   background: var(--surface-hover);
-  opacity: 1;
-  filter: none;
 }
 
 .game-card-art {

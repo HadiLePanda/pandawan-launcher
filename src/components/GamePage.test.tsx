@@ -201,6 +201,16 @@ it('explains the single channel badge and offers a picker for multiple channels'
   ).not.toContain('Only one channel');
 });
 
+it('only dims games unavailable on this platform', () => {
+  const card = (game: Game) =>
+    renderToStaticMarkup(<GamesHome games={[game]} onSelectGame={vi.fn()} />);
+  const available: Game = { ...installed, installation: null, status: 'not_installed' };
+  expect(card(available)).toEqual(card(installed));
+  expect(
+    card({ ...available, info: { ...available.info, isAvailableOnThisPlatform: false } })
+  ).toContain('game-card-unavailable');
+});
+
 it('keeps the library card focused on cover, name and genres', () => {
   const html = renderToStaticMarkup(
     <GamesHome
