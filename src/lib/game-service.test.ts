@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { commands } from './commands';
-import { checkForUpdates, verifyGame } from './game-service';
+import { checkForUpdates, pendingUpdate, patchGame, verifyGame } from './game-service';
 import { resolveManifestForPlatform } from './catalog-service';
 import type { GameManifest } from '@/types';
 
@@ -8,6 +8,7 @@ vi.mock('@tauri-apps/api/core', () => ({ Channel: class {} }));
 
 vi.mock('./commands', () => ({
   commands: {
+    installGame: vi.fn(),
     getGameInstallation: vi.fn(),
     verifyGame: vi.fn(),
     checkGameUpdate: vi.fn(),
@@ -154,3 +155,36 @@ it('checks the installed platform files and forwards progress for a matching bui
   );
   expect(progress).toHaveBeenCalledWith(row);
 });
+
+it('downloads the exact platform build checked before Play without resolving it twice', async () => {
+  const build = await pendingUpdate('example-game', 'stable');
+  if (!build) throw new Error('Expected an update');
+  resolveManifest.mockResolvedValue({
+    status: 'ok',
+    manifest: { ...multiPlatformManifest(), build_number: 151 },
+  });
+  (commands.installGame as Mock).mockResolvedValue({
+    status: 'ok',
+    data: { installed_build: 150 },
+  });
+  await patchGame(
+    'example-game',
+    'stable',
+    { onComplete: vi.fn(), onProgress: vi.fn(), onError: vi.fn() },
+    build
+  );
+  expect(resolveManifest).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(commands.installGame).mock.calls[0]?.[0]).toBe(build);
+  expect(build.build_number).toBe(150);
+});
+it.each([{ game_id: 'other' }, { channel: 'beta' }])(
+  'rejects unrelated update metadata %o',
+  async (mismatch) => {
+    resolveManifest.mockResolvedValue({
+      status: 'ok',
+      manifest: { ...multiPlatformManifest(), ...mismatch },
+    });
+    await expect(pendingUpdate('example-game', 'stable')).rejects.toThrow('mismatch');
+    expect(commands.checkGameUpdate).not.toHaveBeenCalled();
+  }
+);
