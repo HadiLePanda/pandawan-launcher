@@ -111,8 +111,8 @@ export async function closeGame(gameId: string): Promise<void> {
   unwrapResult(await commands.closeGame(gameId));
 }
 
-async function resolveBuild(gameId: string, channel: string) {
-  const resolved = await resolveManifestForPlatform(gameId, channel);
+async function resolveBuild(gameId: string, channel: string, refresh = false) {
+  const resolved = await resolveManifestForPlatform(gameId, channel, undefined, refresh);
   if (resolved.status === 'unavailable')
     throw new Error('No build of ' + gameId + ' is available for this platform.');
   const manifest = toPlatformManifest(gameId, resolved.manifest);
@@ -121,13 +121,13 @@ async function resolveBuild(gameId: string, channel: string) {
   return manifest;
 }
 
-export async function pendingUpdate(gameId: string, channel: string) {
-  const manifest = await resolveBuild(gameId, channel);
+export async function pendingUpdate(gameId: string, channel: string, refresh = true) {
+  const manifest = await resolveBuild(gameId, channel, refresh);
   return unwrapResult(await commands.checkGameUpdate(gameId, manifest)) ? manifest : null;
 }
 
 export async function checkForUpdates(gameId: string, channel: string): Promise<boolean> {
-  return (await pendingUpdate(gameId, channel)) !== null;
+  return (await pendingUpdate(gameId, channel, false)) !== null;
 }
 
 export async function verifyGame(

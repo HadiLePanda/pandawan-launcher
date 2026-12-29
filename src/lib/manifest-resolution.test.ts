@@ -1,3 +1,4 @@
+import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { commands } from './commands';
 import { CommandError } from './errors';
@@ -191,4 +192,26 @@ describe('resolveUnavailableGameInfo', () => {
     expect(info.version).toBe('');
     expect(info.availableVersions).toEqual({});
   });
+});
+
+it('refreshes the signed build before Play and reports network loss even with a warm cache', async () => {
+  let disk = '{}';
+  vi.mocked(readTextFile).mockImplementation(async () => disk);
+  vi.mocked(writeTextFile).mockImplementation(async (_, body) => {
+    disk = body;
+  });
+  const resolve = (refresh = false) =>
+    resolveManifestForPlatform('fresh-game', 'stable', 'windows', refresh);
+  const serve = (version: string) =>
+    respond({
+      '/stable/latest.json': JSON.stringify({ windows: { version, build: 1 } }),
+      [`/${version}/manifest.json`]: manifestFor(version, ['windows']),
+    });
+  serve('1');
+  await resolve();
+  serve('2');
+  expect(await resolve()).toMatchObject({ manifest: { version: '1' } });
+  expect(await resolve(true)).toMatchObject({ manifest: { version: '2' } });
+  fetchRemoteText.mockRejectedValue(new Error('offline'));
+  await expect(resolve(true)).rejects.toThrow('offline');
 });

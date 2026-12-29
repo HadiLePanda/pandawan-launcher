@@ -64,8 +64,12 @@ export async function fetchRemoteText(url: string): Promise<string> {
  * The pair is cached as ONE entry: two entries expire at different instants, so the read
  * that refreshed the document would check new bytes against an old signature.
  */
-async function fetchSigned(remoteUrl: string): Promise<string> {
-  const cached = await fetchCachedText(signedKey(remoteUrl), () => fetchSignedPair(remoteUrl));
+async function fetchSigned(remoteUrl: string, refresh = false): Promise<string> {
+  const cached = await fetchCachedText(
+    signedKey(remoteUrl),
+    () => fetchSignedPair(remoteUrl),
+    refresh
+  );
   const pair = parseSignedPair(cached) ?? parseSignedPair(await fetchSignedPair(remoteUrl));
   if (!pair) throw new Error(`Could not read ${remoteUrl} with its signature`);
 
@@ -249,11 +253,12 @@ export type ResolvedManifest =
  */
 async function fetchLatestIndex(
   id: string,
-  channel: string
+  channel: string,
+  refresh: boolean
 ): Promise<Record<string, PlatformVersion> | null> {
   const url = latestIndexUrl(id, channel);
   try {
-    const body = await fetchSigned(url);
+    const body = await fetchSigned(url, refresh);
     const parsed = JSON.parse(body);
     if (!parsed || typeof parsed !== 'object') return null;
     return parsed as Record<string, PlatformVersion>;
@@ -293,13 +298,14 @@ async function fetchLatestIndex(
 export async function resolveManifestForPlatform(
   id: string,
   channel: string = 'stable',
-  platform: Platform | null = detectPlatform()
+  platform: Platform | null = detectPlatform(),
+  refresh = false
 ): Promise<ResolvedManifest> {
-  const index = await fetchLatestIndex(id, channel);
+  const index = await fetchLatestIndex(id, channel, refresh);
 
   if (!index) {
     const { manifestUrl } = resolveGameUrls(id, channel);
-    return { status: 'ok', manifest: await fetchGameManifest(manifestUrl) };
+    return { status: 'ok', manifest: await fetchGameManifest(manifestUrl, refresh) };
   }
 
   if (!platform) {
@@ -319,7 +325,7 @@ export async function resolveManifestForPlatform(
   try {
     return {
       status: 'ok',
-      manifest: await fetchGameManifest(versionedManifestUrl(id, channel, entry.version)),
+      manifest: await fetchGameManifest(versionedManifestUrl(id, channel, entry.version), refresh),
     };
   } catch (err) {
     logger.warn('Versioned manifest unreadable, falling back to the channel root', {
@@ -329,11 +335,14 @@ export async function resolveManifestForPlatform(
       error: String(err),
     });
     const { manifestUrl } = resolveGameUrls(id, channel);
-    return { status: 'ok', manifest: await fetchGameManifest(manifestUrl) };
+    return { status: 'ok', manifest: await fetchGameManifest(manifestUrl, refresh) };
   }
 }
-export async function fetchGameManifest(manifestUrl: string): Promise<GameManifest> {
-  const body = await fetchSigned(manifestUrl);
+export async function fetchGameManifest(
+  manifestUrl: string,
+  refresh = false
+): Promise<GameManifest> {
+  const body = await fetchSigned(manifestUrl, refresh);
   const manifest = JSON.parse(body);
   if (!manifest || typeof manifest !== 'object' || !manifest.game_id || !manifest.version) {
     throw new Error('Invalid manifest: missing game_id or version');

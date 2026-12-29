@@ -107,12 +107,13 @@ function commit(mutate: (current: Store) => Store): Promise<void> {
  */
 export async function fetchCachedText(
   url: string,
-  fetchText: (url: string) => Promise<string>
+  fetchText: (url: string) => Promise<string>,
+  refresh = false
 ): Promise<string> {
   const current = await withCache(load);
   const entry = current[url];
 
-  if (entry && (isImmutable(url) || Date.now() - entry.fetchedAt < MAX_AGE_MS)) {
+  if (!refresh && entry && (isImmutable(url) || Date.now() - entry.fetchedAt < MAX_AGE_MS)) {
     lastSource.set(url, 'cache');
     return entry.body;
   }
@@ -125,7 +126,7 @@ export async function fetchCachedText(
     await commit((disk) => ({ ...disk, [url]: { fetchedAt: Date.now(), body } }));
     return body;
   } catch (err) {
-    if (entry) {
+    if (entry && !refresh) {
       logger.warn('Serving a cached copy after a failed read', { url, error: String(err) });
       lastSource.set(url, 'stale');
       return entry.body;
