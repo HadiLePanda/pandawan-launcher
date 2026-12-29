@@ -3,7 +3,8 @@ import { Bell, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { LauncherNotification } from '@/lib/store';
 
-interface NotificationsPanelProps {
+export interface NotificationsPanelProps {
+  onViewAll?: () => void;
   notifications: LauncherNotification[];
   onMarkAllRead: () => void;
   /** Remove one notification. */
@@ -17,16 +18,19 @@ export function NotificationsPanel({
   onMarkAllRead,
   onDismiss,
   onClearAll,
+  onViewAll,
 }: NotificationsPanelProps) {
   const { t, i18n } = useTranslation();
+  const visible = onViewAll ? notifications.slice(0, 5) : notifications;
+  const Heading = onViewAll ? 'h2' : 'h1';
   const unread = notifications.filter((n) => !n.read).length;
 
   return (
     <div className="notifications-panel">
       <div className="notifications-panel-header">
-        <h1 id="notifications-panel-title" className="notifications-panel-title">
+        <Heading className="notifications-panel-title">
           {t('notificationsPanel.title')} {unread > 0 && <span>({unread})</span>}
-        </h1>
+        </Heading>
         {notifications.length > 0 && (
           <button
             type="button"
@@ -45,7 +49,7 @@ export function NotificationsPanel({
             <p>{t('notificationsPanel.empty')}</p>
           </div>
         ) : (
-          notifications.map((n) => (
+          visible.map((n) => (
             <div
               key={n.id}
               className={cn(
@@ -81,6 +85,11 @@ export function NotificationsPanel({
           ))
         )}
       </div>
+      {onViewAll && notifications.length > 0 && (
+        <button type="button" className="notifications-view-all" onClick={onViewAll}>
+          {t('notificationsPanel.viewAll')}
+        </button>
+      )}
     </div>
   );
 }

@@ -420,6 +420,45 @@
 }
 
 /* ----- Notifications panel ----- */
+.notifications-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 400px;
+  background: var(--surface-default);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px #0004;
+}
+.notifications-popover .notifications-panel {
+  height: auto;
+  max-height: calc(100vh - 124px);
+  padding: 16px;
+}
+.notifications-popover .notifications-panel-header {
+  margin-bottom: 12px;
+}
+.notifications-popover .notifications-panel-title {
+  font-size: var(--text-lg);
+}
+.notifications-popover .notifications-panel-list {
+  gap: 6px;
+}
+.notifications-popover .notifications-panel-item {
+  padding: 10px 12px;
+}
+.notifications-view-all {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: var(--header-accent);
+  padding: 14px 0 0;
+  cursor: pointer;
+}
+.notifications-view-all:hover {
+  text-decoration: underline;
+}
 .notifications-panel {
   width: 100%;
   height: 100%;

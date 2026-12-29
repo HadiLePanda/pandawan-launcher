@@ -16,6 +16,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { WindowControls } from './WindowControls';
+import { NotificationsPanel, type NotificationsPanelProps } from './NotificationsPanel';
 import { UpdatePopover } from './UpdatePopover';
 import { restartToApplyUpdate, confirmRestartWhileGameRunning } from '@/lib/updater-service';
 import type { DownloadProgressSnapshot } from '@/lib/download-channel';
@@ -40,7 +41,7 @@ interface MainNavProps {
   canNavigatePrev: boolean;
   canNavigateNext: boolean;
   activeDownloads: Map<string, DownloadProgressSnapshot>;
-  notificationsBadge?: number;
+  notificationProps: NotificationsPanelProps;
   avatarUrl?: string;
   /** Launcher self-update: an available version, and whether it is downloaded. */
   launcherUpdate?: {
@@ -63,7 +64,7 @@ function TopBarButton({
   badge,
   active,
   downloading,
-  trigger,
+  expanded,
   wide,
   variant,
   onClick,
@@ -75,7 +76,7 @@ function TopBarButton({
   active?: boolean;
   /** A transfer is running: the button carries a tint, not just a count. */
   downloading?: boolean;
-  trigger?: string;
+  expanded?: boolean;
   wide?: boolean;
   variant?: 'notifications';
   onClick?: () => void;
@@ -93,7 +94,8 @@ function TopBarButton({
         active && variant !== 'notifications' && 'topbar-btn-active',
         wide && 'topbar-btn-wide'
       )}
-      data-panel-trigger={trigger}
+      aria-expanded={expanded}
+      aria-haspopup={expanded === undefined ? undefined : 'dialog'}
       aria-label={label}
       title={label}
       data-testid={testId}
@@ -176,7 +178,7 @@ export function MainNav({
   canNavigatePrev,
   canNavigateNext,
   activeDownloads,
-  notificationsBadge,
+  notificationProps,
   avatarUrl,
   launcherUpdate,
   onLauncherUpdateClick,
@@ -185,63 +187,33 @@ export function MainNav({
   gameRunning,
 }: MainNavProps) {
   const { t } = useTranslation();
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const [isUpdatePopoverOpen, setIsUpdatePopoverOpen] = useState(false);
+  type Menu = 'profile' | 'update' | 'notifications';
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const toggle = (name: Menu) => setMenu((current) => (current === name ? null : name));
+  const unread = notificationProps.notifications.filter((n) => !n.read).length;
   // Covers the gap between "Restart" being chosen and the process actually
   // relaunching, which previously showed nothing at all.
   const [isRestarting, setIsRestarting] = useState(false);
-  const profileMenuRef = useRef<HTMLDivElement>(null);
-  const updateMenuRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!isProfileMenuOpen) return;
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
-        setIsProfileMenuOpen(false);
-      }
+    if (!menu) return;
+    const outside = (event: Event) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenu(null);
     };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsProfileMenuOpen(false);
-      }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      menuRef.current?.querySelector('button')?.focus();
+      setMenu(null);
     };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleEscape);
-
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside, true);
+    document.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEscape);
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside, true);
+      document.removeEventListener('keydown', escape);
     };
-  }, [isProfileMenuOpen]);
-
-  useEffect(() => {
-    if (!isUpdatePopoverOpen) return;
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (updateMenuRef.current && !updateMenuRef.current.contains(event.target as Node)) {
-        setIsUpdatePopoverOpen(false);
-      }
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsUpdatePopoverOpen(false);
-      }
-    };
-
-    // Capture phase: a click-away that listens only while bubbling is defeated
-    // by any subtree that stops propagation, leaving the popover open until the
-    // chip is clicked again.
-    document.addEventListener('mousedown', handleClickOutside, true);
-    document.addEventListener('keydown', handleEscape);
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside, true);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [isUpdatePopoverOpen]);
+  }, [menu]);
 
   const downloadsBadge = activeDownloads.size;
 
@@ -250,7 +222,7 @@ export function MainNav({
     // with it. Declining defers - the staged update still applies the next time
     // the launcher really exits, so waiting loses nothing.
     if (!confirmRestartWhileGameRunning(gameRunning ?? false)) return;
-    setIsUpdatePopoverOpen(false);
+    setMenu(null);
     setIsRestarting(true);
     void restartToApplyUpdate();
   };
@@ -265,7 +237,7 @@ export function MainNav({
       return;
     }
     if (launcherUpdate?.downloading) {
-      setIsUpdatePopoverOpen((open) => !open);
+      toggle('update');
       return;
     }
     onLauncherUpdateClick();
@@ -381,7 +353,7 @@ export function MainNav({
             handled this before; a button next to Notifications is reachable from
             every view and does not compete for vertical space. */}
         {(launcherUpdate || isRestarting) && (
-          <div className="relative" ref={updateMenuRef}>
+          <div className="relative" ref={menu === 'update' ? menuRef : null}>
             <button
               type="button"
               className={cn(
@@ -402,7 +374,7 @@ export function MainNav({
               <span className="topbar-btn-update-label">{updateChipText}</span>
             </button>
             <UpdatePopover
-              open={isUpdatePopoverOpen}
+              open={menu === 'update'}
               onRestart={handleRestartUpdate}
               gameRunning={gameRunning ?? false}
             />
@@ -436,25 +408,40 @@ export function MainNav({
             </button>
           )}
         </div>
-        <div className="relative">
+        <div className="relative" ref={menu === 'notifications' ? menuRef : null}>
           <TopBarButton
             icon={<Bell className="w-4 h-4" />}
             label={t('topBar.notifications')}
-            badge={notificationsBadge}
-            active={activeView === 'notifications'}
-            trigger="notifications"
+            badge={unread}
+            active={menu === 'notifications' || activeView === 'notifications'}
+            expanded={menu === 'notifications'}
             variant="notifications"
             wide
-            onClick={onNotificationsClick}
+            onClick={() => toggle('notifications')}
           />
+          {menu === 'notifications' && (
+            <div
+              className="notifications-popover"
+              role="dialog"
+              aria-label={t('topBar.notifications')}
+            >
+              <NotificationsPanel
+                {...notificationProps}
+                onViewAll={() => {
+                  setMenu(null);
+                  onNotificationsClick();
+                }}
+              />
+            </div>
+          )}
         </div>
-        <div className="relative" ref={profileMenuRef}>
+        <div className="relative" ref={menu === 'profile' ? menuRef : null}>
           <button
             type="button"
             className="topbar-btn topbar-btn-avatar"
             data-panel-trigger="profile"
             aria-label={t('topBar.playerProfile')}
-            onClick={() => setIsProfileMenuOpen((open) => !open)}
+            onClick={() => toggle('profile')}
           >
             <span className="topbar-avatar">
               {avatarUrl ? (
@@ -464,14 +451,14 @@ export function MainNav({
               )}
             </span>
           </button>
-          {isProfileMenuOpen && (
+          {menu === 'profile' && (
             <div className="profile-menu" role="menu" aria-label={t('topBar.playerProfile')}>
               <button
                 type="button"
                 role="menuitem"
                 className="profile-menu-item"
                 onClick={() => {
-                  setIsProfileMenuOpen(false);
+                  setMenu(null);
                   onSettingsClick();
                 }}
               >
@@ -483,7 +470,7 @@ export function MainNav({
                 role="menuitem"
                 className="profile-menu-item"
                 onClick={() => {
-                  setIsProfileMenuOpen(false);
+                  setMenu(null);
                   onStoreClick();
                 }}
               >

@@ -365,3 +365,17 @@ describe('Play with an isolated installation', () => {
     expect(started).toEqual(['new']);
   });
 });
+
+it('replaces only the pending notification for the game that finished updating', async () => {
+  const { useLauncherStore: store } = await import('./store');
+  store.setState({ notifications: [] });
+  const send = (gameId: string, status: 'available' | 'complete') =>
+    store.getState().pushNotification({ title: 'Game', body: status, update: { gameId, status } });
+  send('a', 'available');
+  send('b', 'available');
+  send('a', 'complete');
+  expect(store.getState().notifications.map((n) => n.update)).toEqual([
+    { gameId: 'a', status: 'complete' },
+    { gameId: 'b', status: 'available' },
+  ]);
+});

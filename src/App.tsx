@@ -129,7 +129,12 @@ function App() {
     [games]
   );
 
-  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  const notificationProps = {
+    notifications,
+    onMarkAllRead: markAllNotificationsRead,
+    onDismiss: dismissNotification,
+    onClearAll: clearNotifications,
+  };
 
   const filteredGameIds = useMemo(() => {
     const infos = games.map((g) => g.info);
@@ -616,15 +621,7 @@ function App() {
         />
       );
     }
-    if (activeView === 'notifications')
-      return (
-        <NotificationsPanel
-          notifications={notifications}
-          onMarkAllRead={markAllNotificationsRead}
-          onDismiss={dismissNotification}
-          onClearAll={clearNotifications}
-        />
-      );
+    if (activeView === 'notifications') return <NotificationsPanel {...notificationProps} />;
     if (activeView === 'downloads') {
       return (
         <DownloadsPage
@@ -717,7 +714,7 @@ function App() {
         onNotificationsClick={() => goToView('notifications')}
         onSettingsClick={() => setIsSettingsOpen(true)}
         activeDownloads={activeDownloads}
-        notificationsBadge={unreadCount}
+        notificationProps={notificationProps}
         avatarUrl={avatarUrl(avatarId)}
         onNavigatePrev={handleNavigateBack}
         canNavigatePrev={nav.canGoBack(history)}

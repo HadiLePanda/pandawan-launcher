@@ -129,6 +129,7 @@
     "notRunning": "Jeu d茅j谩 ferm茅"
   },
   "notificationsPanel": {
+    "viewAll": "Voir toutes les notifications",
     "clear": "Tout effacer",
     "empty": "Aucune notification",
     "markAllRead": "Tout marquer comme lu",

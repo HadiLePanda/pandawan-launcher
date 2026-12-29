@@ -24,6 +24,7 @@ import {
 } from './channels';
 
 export interface LauncherNotification {
+  update?: { gameId: string; status: 'available' | 'complete' };
   id: string;
   title: string;
   body: string;
@@ -162,7 +163,12 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
     set((state) => ({
       notifications: [
         { ...notification, id: crypto.randomUUID(), date: new Date().toISOString(), read: false },
-        ...state.notifications,
+        ...state.notifications.filter(
+          (n) =>
+            !notification.update ||
+            n.update?.status !== 'available' ||
+            n.update.gameId !== notification.update.gameId
+        ),
       ],
     })),
 
@@ -548,6 +554,7 @@ async function runPatchFlow(
       get().pushNotification({
         title: gameName,
         body: i18n.t('notifications.updateComplete'),
+        update: { gameId, status: 'complete' },
       });
     } else {
       void notifyInstallComplete(gameName, downloadNotify);
@@ -581,6 +588,7 @@ function setGameHasUpdate(get: GetState, set: SetState, gameId: string, hasUpdat
     get().pushNotification({
       title: previous.info.name,
       body: i18n.t('notifications.updateAvailable'),
+      update: { gameId, status: 'available' },
     });
   }
 }

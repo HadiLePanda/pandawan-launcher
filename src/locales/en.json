@@ -129,6 +129,7 @@
     "notRunning": "Game already closed"
   },
   "notificationsPanel": {
+    "viewAll": "View all notifications",
     "clear": "Clear all",
     "empty": "No notifications",
     "markAllRead": "Mark all as read",
