@@ -26,6 +26,23 @@ pub struct DownloadManager {
 const MAX_RETRIES: u32 = 3;
 const INITIAL_RETRY_DELAY_MS: u64 = 500;
 
+#[derive(Default)]
+struct FileProgress<'a> {
+    batch: Option<&'a DownloadStats>,
+    index: usize,
+    credited: u64,
+}
+
+impl FileProgress<'_> {
+    // Count a resumed prefix once, even if a retry restarts from zero.
+    fn advance(&mut self, position: u64) {
+        if let Some(batch) = self.batch {
+            batch.add_downloaded(position.saturating_sub(self.credited));
+            self.credited = self.credited.max(position);
+        }
+    }
+}
+
 impl DownloadManager {
     /// Build the manager, or report why there is none.
     ///
@@ -73,8 +90,14 @@ impl DownloadManager {
         expected_hash: Option<&str>,
         on_event: &Channel<DownloadEvent>,
     ) -> Result<(), DownloadError> {
-        self.download_file_with_stats(url, dest_path, expected_hash, on_event, None)
-            .await
+        self.download_file_with_stats(
+            url,
+            dest_path,
+            expected_hash,
+            on_event,
+            FileProgress::default(),
+        )
+        .await
     }
 
     /// Download a single file, tracking per-file stats and overall contribution
@@ -84,7 +107,7 @@ impl DownloadManager {
         dest_path: &Path,
         expected_hash: Option<&str>,
         on_event: &Channel<DownloadEvent>,
-        stats: Option<Arc<DownloadStats>>,
+        mut progress: FileProgress<'_>,
     ) -> Result<(), DownloadError> {
         let mut last_error: Option<DownloadError> = None;
 
@@ -113,7 +136,7 @@ impl DownloadManager {
                     dest_path,
                     expected_hash,
                     on_event,
-                    stats.clone(),
+                    &mut progress,
                 )
                 .await
             {
@@ -135,7 +158,7 @@ impl DownloadManager {
         dest_path: &Path,
         expected_hash: Option<&str>,
         on_event: &Channel<DownloadEvent>,
-        stats: Option<Arc<DownloadStats>>,
+        progress: &mut FileProgress<'_>,
     ) -> Result<(), DownloadError> {
         if let Some(parent) = dest_path.parent() {
             tokio::fs::create_dir_all(parent).await?;
@@ -215,21 +238,24 @@ impl DownloadManager {
             response.content_length().unwrap_or(0)
         };
 
+        let mut downloaded = if is_partial { start_byte } else { 0 };
+        progress.advance(downloaded);
+        let stats = progress.batch;
         let file_path_str = dest_path.to_string_lossy().to_string();
         let _ = on_event.send(DownloadEvent::Started {
             file_path: file_path_str.clone(),
             total_size,
-            file_index: stats.as_ref().map(|s| s.file_index()).unwrap_or(0),
-            total_files: stats.as_ref().map(|s| s.total_files()).unwrap_or(0),
+            file_index: progress.index,
+            total_files: stats.map(|s| s.total_files()).unwrap_or(0),
             // Ship the running totals here too. Most files finish inside the
             // progress throttle below and never emit Progress, so this is the
             // only way the client learns the bar moved for them.
-            overall_downloaded: stats.as_ref().map(|s| s.downloaded()),
-            overall_total: stats.as_ref().map(|s| s.total()),
+            overall_downloaded: stats.map(|s| s.downloaded()),
+            overall_total: stats.map(|s| s.total()),
         });
 
         let mut stream = response.bytes_stream();
-        let mut downloaded = start_byte;
+
         let mut last_update = Instant::now();
         let mut bytes_since_update = 0u64;
 
@@ -255,9 +281,7 @@ impl DownloadManager {
             downloaded += chunk_len;
             bytes_since_update += chunk_len;
 
-            if let Some(ref s) = stats {
-                s.add_downloaded(chunk_len);
-            }
+            progress.advance(downloaded);
 
             if last_update.elapsed() >= Duration::from_millis(500) {
                 let elapsed_secs = last_update.elapsed().as_secs_f64();
@@ -268,10 +292,10 @@ impl DownloadManager {
                     downloaded,
                     total: total_size,
                     speed_bps,
-                    overall_downloaded: stats.as_ref().map(|s| s.downloaded()),
-                    overall_total: stats.as_ref().map(|s| s.total()),
-                    completed_files: stats.as_ref().map(|s| s.completed()),
-                    total_files: stats.as_ref().map(|s| s.total_files()),
+                    overall_downloaded: stats.map(|s| s.downloaded()),
+                    overall_total: stats.map(|s| s.total()),
+                    completed_files: stats.map(|s| s.completed()),
+                    total_files: stats.map(|s| s.total_files()),
                     current_file: Some(file_path_str.clone()),
                 });
 
@@ -304,10 +328,10 @@ impl DownloadManager {
         // includes this file's bytes.
         let _ = on_event.send(DownloadEvent::FileComplete {
             file_path: file_path_str,
-            completed_files: stats.as_ref().map(|s| s.completed()),
-            total_files: stats.as_ref().map(|s| s.total_files()),
-            overall_downloaded: stats.as_ref().map(|s| s.downloaded()),
-            overall_total: stats.as_ref().map(|s| s.total()),
+            completed_files: stats.map(|s| s.completed()),
+            total_files: stats.map(|s| s.total_files()),
+            overall_downloaded: stats.map(|s| s.downloaded()),
+            overall_total: stats.map(|s| s.total()),
         });
 
         Ok(())
@@ -337,7 +361,7 @@ impl DownloadManager {
             let event_channel = on_event.clone();
             let cancel = cancel.clone();
             let stats = Arc::clone(&stats);
-            let task_stats = Arc::clone(&stats);
+
             let client = client.clone();
             let rate_limiter = rate_limiter.clone();
 
@@ -347,8 +371,6 @@ impl DownloadManager {
                 if cancel.load(Ordering::Relaxed) {
                     return Err(DownloadError::Cancelled);
                 }
-
-                task_stats.set_file_index(index);
 
                 let dm = DownloadManager {
                     client,
@@ -364,7 +386,11 @@ impl DownloadManager {
                         &task.dest_path,
                         task.expected_hash.as_deref(),
                         &event_channel,
-                        Some(stats),
+                        FileProgress {
+                            batch: Some(&stats),
+                            index,
+                            credited: 0,
+                        },
                     )
                     .await
                 {
@@ -687,6 +713,29 @@ mod tests {
         .unwrap();
         replies.await.unwrap();
         assert_eq!(std::fs::read(file).unwrap(), b"abcdef");
+    }
+
+    #[test]
+    fn resumed_files_credit_each_byte_once_across_retries() {
+        let batch = DownloadStats::new(10, 2);
+        let mut first = FileProgress {
+            batch: Some(&batch),
+            index: 0,
+            credited: 0,
+        };
+        let mut second = FileProgress {
+            batch: Some(&batch),
+            index: 1,
+            credited: 0,
+        };
+        first.advance(3);
+        second.advance(4);
+        first.advance(3);
+        first.advance(0);
+        first.advance(2);
+        assert_eq!(batch.downloaded(), 7);
+        first.advance(6);
+        assert_eq!(batch.downloaded(), 10);
     }
 
     #[test]

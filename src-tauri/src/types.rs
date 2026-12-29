@@ -193,7 +193,6 @@ pub struct DownloadStats {
     total: u64,
     completed: std::sync::atomic::AtomicUsize,
     total_files: usize,
-    file_index: std::sync::atomic::AtomicUsize,
 }
 
 impl DownloadStats {
@@ -203,7 +202,6 @@ impl DownloadStats {
             total,
             completed: std::sync::atomic::AtomicUsize::new(0),
             total_files,
-            file_index: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
@@ -215,11 +213,6 @@ impl DownloadStats {
     pub fn increment_completed(&self) {
         self.completed
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    }
-
-    pub fn set_file_index(&self, index: usize) {
-        self.file_index
-            .store(index, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn downloaded(&self) -> u64 {
@@ -236,10 +229,6 @@ impl DownloadStats {
 
     pub fn total_files(&self) -> usize {
         self.total_files
-    }
-
-    pub fn file_index(&self) -> usize {
-        self.file_index.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
 
