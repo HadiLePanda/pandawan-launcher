@@ -139,6 +139,7 @@ it('labels the library and pinned games and keeps the overflow count', () => {
     ...installed.info,
     id: String(i),
     name: 'Demo ' + i,
+    iconUrl: i === 0 ? 'demo.png' : '',
   }));
   const action = vi.fn();
   const html = renderToStaticMarkup(
@@ -153,6 +154,8 @@ it('labels the library and pinned games and keeps the overflow count', () => {
     />
   );
   expect(html).toContain('library-grid-icon');
+  expect(html).toContain('src="demo.png"');
+  expect(html).toContain('data-art-failed="true" aria-label="Demo 1"');
   expect(html).toContain('games-bar-icon installed selected');
   expect(html).toMatch(/aria-label="Demo 0"[^>]*aria-pressed="true"/);
   expect(html).toMatch(/aria-label="Demo 1"[^>]*aria-pressed="false"/);

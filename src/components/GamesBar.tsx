@@ -36,7 +36,8 @@ function GamesBarGameButton({
   onSelect: (gameId: string) => void;
   onContextMenu: (e: React.MouseEvent, gameId: string) => void;
 }) {
-  const [artFailed, setArtFailed] = useState(!game.iconUrl);
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const artFailed = !game.iconUrl || failedUrl === game.iconUrl;
 
   return (
     <div className="games-bar-item">
@@ -60,7 +61,7 @@ function GamesBarGameButton({
             src={game.iconUrl}
             alt=""
             className="w-full h-full object-cover rounded-[6px]"
-            onError={() => setArtFailed(true)}
+            onError={() => setFailedUrl(game.iconUrl)}
           />
         )}
         <Gamepad2 size={20} className="games-bar-icon-fallback" />
