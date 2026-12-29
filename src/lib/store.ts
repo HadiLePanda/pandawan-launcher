@@ -274,13 +274,17 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
       // already knows for each id and only take the fresh info from the catalog.
       set((state) => {
         const existing = new Map(state.games.map((game) => [game.info.id, game]));
+        const refreshed = games.map<Game>((info) => {
+          const previous = existing.get(info.id);
+          existing.delete(info.id);
+          return previous
+            ? { ...previous, info }
+            : { info, installation: null, status: 'not_installed', hasUpdate: false };
+        });
+        // A partial catalog cannot tell us that a local game was removed.
+        const local = [...existing.values()].filter((game) => game.status !== 'not_installed');
         return {
-          games: games.map((info) => {
-            const previous = existing.get(info.id);
-            return previous
-              ? { ...previous, info }
-              : { info, installation: null, status: 'not_installed', hasUpdate: false };
-          }),
+          games: [...refreshed, ...local],
           catalogSource: source,
           catalogUnreachable: !!unreachable,
         };

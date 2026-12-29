@@ -1,3 +1,4 @@
+import { loadCatalog } from './catalog-service';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -244,6 +245,25 @@ describe('store loadGames update checks', () => {
     });
   });
 
+  it('keeps local games through an empty catalog retry without duplicating them on reconnect', async () => {
+    const running = makeGame({ installation: makeInstallation(), status: 'running' });
+    store.useLauncherStore.setState({
+      games: [running, makeGame({ info: makeGameInfo({ id: 'gone' }), status: 'not_installed' })],
+    });
+    const catalog = { schemaVersion: '1', games: [], lastUpdated: '' };
+    vi.mocked(loadCatalog)
+      .mockResolvedValueOnce({ games: [], catalog, source: 'embedded', unreachable: true })
+      .mockResolvedValueOnce({
+        games: [makeGameInfo({ name: 'New name' })],
+        catalog,
+        source: 'remote',
+      });
+    const get = store.useLauncherStore.getState;
+    await get().loadCatalog();
+    expect(get().games).toEqual([running]);
+    await get().loadCatalog();
+    expect(get().games).toEqual([{ ...running, info: makeGameInfo({ name: 'New name' }) }]);
+  });
   it('keeps the installed channel when the catalog is offline', async () => {
     store.useLauncherStore.setState({ games: [] });
     vi.mocked(loadInstalledGames).mockResolvedValue([{ ...makeInstallation(), channel: 'alpha' }]);
