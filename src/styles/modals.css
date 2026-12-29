@@ -137,7 +137,8 @@
 }
 
 .settings-modal .modal-sidebar {
-  width: clamp(11rem, 22vw, 14rem);
+  width: clamp(12rem, 22vw, 15rem);
+  padding-inline: 0.625rem;
   overflow: auto;
 }
 
@@ -146,7 +147,9 @@
 }
 
 .settings-modal .modal-nav-item {
-  padding: 0.5rem 0.75rem;
+  min-height: 48px;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
 }
 
 .setting-header > div:last-child {
@@ -258,6 +261,33 @@
 
 /* The real app mark at the size the letter-in-a-box used to occupy, so the
    header does not change height when the artwork replaces the "P". */
+.about-brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0;
+}
+.about-brand strong {
+  margin-left: auto;
+  background: var(--surface-hover);
+  padding: 0.375rem 0.75rem;
+  border-radius: 1rem;
+}
+.toggle-row .setting-title {
+  display: inline;
+}
+.setting-help {
+  display: inline;
+  color: var(--ink-muted);
+}
+.setting-help summary {
+  display: inline-block;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+}
+.setting-help[open] p {
+  margin-top: 0.375rem;
+}
 .about-logo {
   width: 3.5rem;
   height: 3.5rem;
@@ -337,9 +367,6 @@
   font-weight: var(--weight-medium);
   color: var(--ink-default);
   overflow-wrap: anywhere;
-}
-.setting-group > :is(.setting-item, .toggle-row) + :is(.setting-item, .toggle-row) {
-  border-top: 1px solid var(--border-default);
 }
 .settings-modal .btn:disabled {
   opacity: 0.45;

@@ -135,13 +135,10 @@
   },
   "settings": {
     "about": {
-      "developer": "Developer",
-      "license": "License",
       "logs": {
         "openButton": "Open logs folder",
         "openError": "Failed to open logs folder: {{error}}"
       },
-      "tauriVersion": "Tauri Version",
       "updates": {
         "title": "Updates",
         "available": "Update v{{version}} available",
@@ -159,7 +156,8 @@
           "title": "Auto-update launcher",
           "description": "Automatically install launcher updates"
         }
-      }
+      },
+      "rights": "All rights reserved"
     },
     "downloads": {
       "autoUpdateGames": {

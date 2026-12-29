@@ -584,22 +584,15 @@ function AboutSettings({ settings, onChange }: TabProps) {
 
   return (
     <div className="setting-group">
-      <div className="cluster cluster-md p-4 rounded-xl">
-        {/* The real Circle-P mark, not a letter in a box. The app icon and the
-            download site use the same artwork, so this matches what the user
-            already recognises. */}
+      <div className="about-brand">
+        {' '}
         <img src="/logo-circle-p.png" alt="" className="about-logo" width={56} height={56} />
         <div className="min-w-0">
           <h4 className="title-3">Pandawan Launcher</h4>
-          <p className="caption">
-            {/* getVersion() returns a bare semver, which read as a stray number.
-                Release versions are referred to with a leading v everywhere else
-                in the app and on the download site. */}
-            {currentVersion ? `v${currentVersion}` : '—'}
-          </p>
+          <p className="caption">Pandawan Corp</p>
         </div>
+        {currentVersion && <strong className="caption">v{currentVersion}</strong>}
       </div>
-
       {/* Grouped into one panel with both actions, rather than two full-width
           rows that each carry an icon and a one-line caption. The status text
           belongs to the update action, and the log folder is a support action
@@ -683,20 +676,7 @@ function AboutSettings({ settings, onChange }: TabProps) {
         {logsError && <p className="caption text-red-400">{logsError}</p>}
       </div>
 
-      <div className="stack-md">
-        <div className="flex justify-between py-3">
-          <span className="body">{t('settings.about.developer')}</span>
-          <span>Pandawan Corp</span>
-        </div>
-        <div className="flex justify-between py-3">
-          <span className="body">{t('settings.about.license')}</span>
-          <span>MIT License</span>
-        </div>
-      </div>
-
-      {/* A build-time detail, not an app version. As its own label/value row it
-          read as a second version next to the launcher's in the header above. */}
-      <p className="text-xs text-ink-muted mt-3">{t('settings.about.tauriVersion')} · 2.0.0</p>
+      <p className="caption">© 2026 Pandawan Corp · {t('settings.about.rights')}</p>
     </div>
   );
 }
@@ -746,7 +726,12 @@ function ToggleSetting({ title, description, checked, onChange }: ToggleSettingP
     <div className="toggle-row">
       <div>
         <h4 className="setting-title">{title}</h4>
-        <p className="setting-desc">{description}</p>
+        <details className="setting-help">
+          <summary aria-label={description} title={description}>
+            ⓘ
+          </summary>
+          <p className="setting-desc">{description}</p>
+        </details>
       </div>
       <button
         onClick={() => onChange(!checked)}

@@ -135,13 +135,10 @@
   },
   "settings": {
     "about": {
-      "developer": "Développeur",
-      "license": "Licence",
       "logs": {
         "openButton": "Ouvrir le dossier des journaux",
         "openError": "Impossible d'ouvrir le dossier des journaux : {{error}}"
       },
-      "tauriVersion": "Version de Tauri",
       "updates": {
         "title": "Mises à jour",
         "available": "Mise à jour v{{version}} disponible",
@@ -159,7 +156,8 @@
           "title": "Mise à jour automatique du launcher",
           "description": "Installer automatiquement les mises à jour du launcher"
         }
-      }
+      },
+      "rights": "Tous droits réservés"
     },
     "downloads": {
       "autoUpdateGames": {
