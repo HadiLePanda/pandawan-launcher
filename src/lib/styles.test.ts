@@ -186,6 +186,9 @@ it('underlines the active section and keeps connected game tabs aligned', () => 
   );
   expect(values.get(':root/--header-accent')).toBe('#79baff');
   expect(values.get('.light/--header-accent')).toBe('var(--blue)');
+  expect(values.get('.library-grid-icon/color')).toBe('#abb3be');
+  expect(values.get('.library-grid-icon/fill')).toBe('currentColor');
+  expect(values.get('.light .library-grid-icon/color')).toBe('var(--ink-muted)');
   for (const selector of ['.games-bar-icon', '.games-bar-add'])
     expect(values.get(selector + '/border-radius')).toBe('var(--radius-md) var(--radius-md) 0 0');
   for (const selector of ['.games-bar-library', '.nav-library-column'])

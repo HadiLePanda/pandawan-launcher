@@ -81,8 +81,11 @@
 }
 
 .library-grid-icon {
-  color: var(--action);
-  fill: color-mix(in srgb, var(--action) 22%, transparent);
+  color: #abb3be;
+  fill: currentColor;
+}
+.light .library-grid-icon {
+  color: var(--ink-muted);
 }
 .games-bar-library {
   width: var(--library-width);
