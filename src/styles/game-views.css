@@ -426,40 +426,22 @@
 }
 
 /* ----- Notifications panel ----- */
-/* Anchored to the bell button rather than parked in the window's corner: the
-   panel belongs to that button, and the same rule (relative parent, 6px gap)
-   positions the profile menu and the game menus. */
 .notifications-panel {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  width: 320px;
-  max-height: 420px;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface-default);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  z-index: 60;
-  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-9);
 }
-
 .notifications-panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding: 12px 12px 8px;
-  border-bottom: 1px solid var(--border-default);
+  margin-bottom: var(--space-8);
 }
-
 .notifications-panel-title {
-  font-size: 0.8125rem;
+  font-size: var(--text-title);
   font-weight: var(--weight-semibold);
-  color: var(--ink-default);
 }
-
 .notifications-panel-action {
   font-size: var(--text-xs);
   padding-inline: 0.5rem;
@@ -483,43 +465,31 @@
 }
 
 .notifications-panel-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  overflow-y: auto;
+  display: grid;
+  gap: 0.75rem;
 }
-
 .notifications-panel-empty {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 32px 16px;
-  color: var(--ink-muted);
-  font-size: 0.8125rem;
-}
-
-/* Filled surface, no border. A border around every card is the thing that makes
-   a notification list read as AI-generated: it draws a box around content that
-   does not need one. The fill separates the rows; hover lifts one. */
-.notifications-panel-item {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-  padding: 10px 10px 10px 12px;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--surface-default);
   border-radius: var(--radius-md);
-  background: var(--surface-light);
-  transition: background var(--ease-hover);
+  color: var(--ink-muted);
 }
-
+.notifications-panel-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-default);
+  overflow-wrap: anywhere;
+}
 .notifications-panel-item:hover {
   background: var(--surface-hover);
 }
 
-/* Unread is a left rule, not a border on all four sides, so the card keeps its
-   borderless look while still saying something is new. */
 .notifications-panel-item-unread {
   background: var(--surface-hover);
 }
@@ -546,50 +516,24 @@
 }
 
 .notifications-panel-item-date {
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   color: var(--ink-muted);
-  opacity: 0.7;
   margin-top: var(--space-1);
 }
 
-/* Hover-revealed, never display:none: a hidden button is unreachable by
-   keyboard, and this one has to stay reachable. */
 .notifications-panel-item-dismiss {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 22px;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   color: var(--ink-muted);
-  background: var(--surface-default);
-  border: none;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity var(--ease-hover),
-    background var(--ease-hover),
-    color var(--ease-hover);
 }
-
-.notifications-panel-item:hover .notifications-panel-item-dismiss,
-.notifications-panel-item-dismiss:focus-visible {
-  opacity: 1;
-}
-
 .notifications-panel-item-dismiss:hover {
   color: var(--ink-default);
   background: var(--surface-light);
 }
-
-.notifications-panel-item:hover .notifications-panel-item-title {
-  /* Room for the X that just appeared over it. */
-  padding-right: var(--space-9);
-}
-
 .store-game > span {
   display: grid;
   gap: 0.5rem;

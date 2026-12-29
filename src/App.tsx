@@ -56,7 +56,7 @@ declare global {
 function App() {
   const { t } = useTranslation();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+
   const [isPinsOpen, setIsPinsOpen] = useState(false);
   const [isCatalogStale, setIsCatalogStale] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -616,6 +616,15 @@ function App() {
         />
       );
     }
+    if (activeView === 'notifications')
+      return (
+        <NotificationsPanel
+          notifications={notifications}
+          onMarkAllRead={markAllNotificationsRead}
+          onDismiss={dismissNotification}
+          onClearAll={clearNotifications}
+        />
+      );
     if (activeView === 'downloads') {
       return (
         <DownloadsPage
@@ -705,16 +714,8 @@ function App() {
         onNewsClick={() => goToView('news')}
         onStoreClick={() => goToView('store')}
         onDownloadsNavigate={() => goToView('downloads')}
-        onNotificationsClick={() => {
-          // Opening the panel is the read receipt: the bell's badge and its
-          // highlight both mean "unread", and this is the user reading them.
-          markAllNotificationsRead();
-          setIsNotificationsOpen((v) => !v);
-        }}
-        onSettingsClick={() => {
-          setIsNotificationsOpen(false);
-          setIsSettingsOpen(true);
-        }}
+        onNotificationsClick={() => goToView('notifications')}
+        onSettingsClick={() => setIsSettingsOpen(true)}
         activeDownloads={activeDownloads}
         notificationsBadge={unreadCount}
         avatarUrl={avatarUrl(avatarId)}
@@ -738,17 +739,6 @@ function App() {
         }
         onLauncherUpdateClick={handleLauncherUpdateClick}
         gameRunning={isGameRunning}
-        notificationsPanel={
-          isNotificationsOpen && (
-            <NotificationsPanel
-              notifications={notifications}
-              onMarkAllRead={markAllNotificationsRead}
-              onDismiss={dismissNotification}
-              onClearAll={clearNotifications}
-              onClose={() => setIsNotificationsOpen(false)}
-            />
-          )
-        }
       />
 
       {/* Shown in every view, not just the games grid. News and the store are
@@ -760,7 +750,7 @@ function App() {
         installedIds={installedIds}
         unpinnedGameIds={unpinnedGameIds}
         selectedGameId={selectedGameId}
-        isOverviewSelected={selectedGameId === null}
+        isOverviewSelected={activeView === 'games' && selectedGameId === null}
         onSelect={handleSelectGameIcon}
         onContextMenu={handleContextMenu}
         onOpenPins={() => setIsPinsOpen(true)}

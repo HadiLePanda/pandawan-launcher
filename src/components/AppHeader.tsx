@@ -1,3 +1,4 @@
+import type { NavView } from '@/lib/nav-history';
 import { useState, useEffect, useRef } from 'react';
 import {
   Download,
@@ -27,7 +28,7 @@ interface TitleBarProps {
 }
 
 interface MainNavProps {
-  activeView: 'games' | 'news' | 'store' | 'downloads';
+  activeView: NavView;
   onGamesClick: () => void;
   onNewsClick: () => void;
   onStoreClick: () => void;
@@ -54,12 +55,6 @@ interface MainNavProps {
   /** True when a background catalog poll found new content to load. */
   catalogStale?: boolean;
   onCatalogRefresh: () => void;
-  /**
-   * The notifications panel, rendered inside the bell's own wrapper so it is
-   * anchored to the button that opens it. Passed as a node rather than a set of
-   * props: this bar does not need to know what a notification is.
-   */
-  notificationsPanel?: React.ReactNode;
 }
 
 function TopBarButton({
@@ -188,7 +183,6 @@ export function MainNav({
   catalogStale,
   onCatalogRefresh,
   gameRunning,
-  notificationsPanel,
 }: MainNavProps) {
   const { t } = useTranslation();
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -447,13 +441,12 @@ export function MainNav({
             icon={<Bell className="w-4 h-4" />}
             label={t('topBar.notifications')}
             badge={notificationsBadge}
-            active={(notificationsBadge ?? 0) > 0}
+            active={activeView === 'notifications'}
             trigger="notifications"
             variant="notifications"
             wide
             onClick={onNotificationsClick}
           />
-          {notificationsPanel}
         </div>
         <div className="relative" ref={profileMenuRef}>
           <button

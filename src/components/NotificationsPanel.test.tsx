@@ -6,7 +6,6 @@ it('names unread items and exposes clear only after reading', () => {
   const render = (read: boolean) =>
     renderToStaticMarkup(
       <NotificationsPanel
-        onClose={vi.fn()}
         onClearAll={vi.fn()}
         onDismiss={vi.fn()}
         onMarkAllRead={vi.fn()}
@@ -15,6 +14,7 @@ it('names unread items and exposes clear only after reading', () => {
         ]}
       />
     );
+  expect(render(false)).toContain('<h1');
   expect(render(false)).toContain('>Unread<');
   expect(render(false)).not.toContain('Clear all');
   expect(render(true)).toContain('>Clear all<');

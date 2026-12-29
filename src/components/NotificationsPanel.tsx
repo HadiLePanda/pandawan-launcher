@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bell, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -11,7 +10,6 @@ interface NotificationsPanelProps {
   onDismiss: (id: string) => void;
   /** Empty the whole list, once everything in it is already read. */
   onClearAll: () => void;
-  onClose: () => void;
 }
 
 export function NotificationsPanel({
@@ -19,48 +17,16 @@ export function NotificationsPanel({
   onMarkAllRead,
   onDismiss,
   onClearAll,
-  onClose,
 }: NotificationsPanelProps) {
   const { t, i18n } = useTranslation();
-  const panelRef = useRef<HTMLDivElement>(null);
-  // One button, two jobs, chosen by what is left to read. Mark-all-read and
-  // clear-all were two permanently visible icons whose meaning depended on
-  // state the user had to infer; this one states its own state.
   const unread = notifications.filter((n) => !n.read).length;
 
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      // Only the bell re-toggles this panel; clicking any other panel trigger
-      // (the profile button) must close it, or two popovers end up stacked in
-      // the same corner.
-      if ((e.target as Element).closest('[data-panel-trigger="notifications"]')) return;
-      if (!panelRef.current?.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-
-    document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [onClose]);
-
   return (
-    <div
-      ref={panelRef}
-      className="notifications-panel"
-      role="dialog"
-      aria-labelledby="notifications-panel-title"
-    >
+    <div className="notifications-panel">
       <div className="notifications-panel-header">
-        <span id="notifications-panel-title" className="notifications-panel-title">
+        <h1 id="notifications-panel-title" className="notifications-panel-title">
           {t('notificationsPanel.title')} {unread > 0 && <span>({unread})</span>}
-        </span>
+        </h1>
         {notifications.length > 0 && (
           <button
             type="button"
@@ -102,10 +68,6 @@ export function NotificationsPanel({
                   })}
                 </time>
               </div>
-              {/* Revealed on hover so a list stays quiet, but not
-                  display:none: a keyboard user still has to reach it, and
-                  opacity keeps it in the tab order and hit-testable. A bin, not
-                  an X: an X reads as "close this item", a different promise. */}
               <button
                 type="button"
                 onClick={() => onDismiss(n.id)}

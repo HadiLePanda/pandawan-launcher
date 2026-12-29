@@ -1,4 +1,4 @@
-export type NavView = 'games' | 'news' | 'store' | 'downloads';
+export type NavView = 'games' | 'news' | 'store' | 'downloads' | 'notifications';
 
 export interface NavArticle {
   articleId: string;
