@@ -168,3 +168,16 @@ describe('launcher stylesheet', () => {
     ).toEqual([]);
   });
 });
+
+it('rounds only the outside of the continuous games bar', () => {
+  const css = postcss.parse(readFileSync(path.join(stylesDir, 'chrome.css'), 'utf8'));
+  const radius = new Map<string, string>();
+  css.walkRules((rule) => {
+    rule.walkDecls('border-radius', (decl) => {
+      radius.set(rule.selector, decl.value);
+    });
+  });
+  expect(radius.get('.games-bar')).toBe('var(--radius-md)');
+  for (const selector of ['.games-bar-icon', '.games-bar-add'])
+    expect(radius.get(selector)).toBe('0');
+});

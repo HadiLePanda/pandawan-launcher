@@ -111,7 +111,6 @@ export function GamesBar({
           <LayoutGrid className="library-grid-icon" size={21} aria-hidden="true" />
         </button>
       </div>
-      {visibleGames.length > 0 && <div className="games-bar-divider" aria-hidden="true" />}
       {visibleGames.map((game) => (
         <GamesBarGameButton
           key={game.id}
