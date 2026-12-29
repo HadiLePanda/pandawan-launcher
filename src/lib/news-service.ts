@@ -1,25 +1,20 @@
 import type { NewsItem } from '@/types';
 import { fetchRemoteText } from './catalog-service';
 import { CdnUrl } from './cdn';
+import { fetchCachedText } from './http-cache';
 import { logger } from './logger';
 
 export interface NewsFeed {
   items: NewsItem[];
 }
 
-/**
- * Load the launcher news feed from the CDN.
- *
- * Falls back to the copy bundled at public/news.json before giving up, so a
- * player who is offline still sees the announcements that shipped with their
- * version of the launcher rather than an empty tab. The bundled copy is the
- * fallback only: the CDN is authoritative, because a news item posted after a
- * build was made has to reach players who already have that build.
- */
 export async function loadNews(): Promise<NewsItem[]> {
   try {
-    const feed = JSON.parse(await fetchRemoteText(CdnUrl.news()));
-    return validateNewsFeed(feed).items;
+    const body = await fetchCachedText(CdnUrl.news(), async (url) => {
+      const feed = validateNewsFeed(JSON.parse(await fetchRemoteText(url)));
+      return JSON.stringify(feed);
+    });
+    return validateNewsFeed(JSON.parse(body)).items;
   } catch (err) {
     logger.warn('Remote news feed unavailable, using bundled copy', { error: String(err) });
     return loadEmbeddedNews();
@@ -44,10 +39,12 @@ function validateNewsFeed(feed: unknown): NewsFeed {
   }
 
   const raw = feed as Record<string, unknown>;
-  const items = Array.isArray(raw.items) ? raw.items : [];
+  if (!Array.isArray(raw.items)) throw new Error('Missing news items');
+  const items = raw.items.filter(isValidNewsItem);
+  if (raw.items.length && !items.length) throw new Error('No valid news items');
 
   return {
-    items: items.filter(isValidNewsItem).map((item) => item as NewsItem),
+    items,
   };
 }
 

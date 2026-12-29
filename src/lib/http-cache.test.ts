@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+import { writeTextFile } from '@tauri-apps/plugin-fs';
+import { loadNews } from './news-service';
+import { fetchRemoteText } from './catalog-service';
+
+vi.mock('./catalog-service', () => ({ fetchRemoteText: vi.fn() }));
+
 const files = vi.hoisted(() => new Map<string, string>());
 
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -28,6 +34,45 @@ describe('http cache', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('does not read a partially written cache while another document is saved', async () => {
+    await fetchCachedText(CATALOG, async () => 'library');
+    let finish!: () => void;
+    const started = new Promise<void>((resolve) => {
+      vi.mocked(writeTextFile).mockImplementationOnce(async (name, body) => {
+        files.set(String(name), '');
+        await new Promise<void>((done) => {
+          finish = done;
+          resolve();
+        });
+        files.set(String(name), body);
+      });
+    });
+    const saving = fetchCachedText(MUTABLE, async () => 'manifest');
+    await started;
+    const network = vi.fn(async () => 'empty');
+    const reading = fetchCachedText(CATALOG, network);
+    await Promise.resolve();
+    finish();
+    await saving;
+    expect(await reading).toBe('library');
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it('keeps the last valid feed through failures and accepts a deliberate empty feed', async () => {
+    const items = [{ id: 'post', title: 'Update' }];
+    vi.mocked(fetchRemoteText)
+      .mockResolvedValueOnce(JSON.stringify({ items }))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce('{}')
+      .mockResolvedValueOnce('{"items":[]}');
+    expect(await loadNews()).toEqual(items);
+    vi.advanceTimersByTime(3600001);
+    expect(await loadNews()).toEqual(items);
+    expect(await loadNews()).toEqual(items);
+    expect(await loadNews()).toEqual([]);
+    expect(fetchRemoteText).toHaveBeenCalledTimes(4);
   });
 
   it('knows a version-stamped path cannot change', () => {

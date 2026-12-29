@@ -72,15 +72,20 @@ async function load(): Promise<Store> {
   }
 }
 
-// Serializes writes so two concurrent refreshes cannot each write a snapshot
-// taken before the other's entry landed, and the second write silently dropped
-// the first one's document from the file. The mutation runs against a read taken
-// inside the queue, not against the map the caller captured, because that map is
-// a snapshot from before any other refresh finished.
-let writeChain: Promise<void> = Promise.resolve();
+// A file write truncates the previous cache. Readers must wait for it too.
+let pending: Promise<void> = Promise.resolve();
+
+function withCache<T>(operation: () => Promise<T>): Promise<T> {
+  const result = pending.then(operation);
+  pending = result.then(
+    () => undefined,
+    () => undefined
+  );
+  return result;
+}
 
 function commit(mutate: (current: Store) => Store): Promise<void> {
-  const run = writeChain.then(async () => {
+  return withCache(async () => {
     try {
       // Pruned on every write, so the file is bounded by the next commit after
       // it grows past the cap rather than by a maintenance pass nobody runs.
@@ -91,10 +96,6 @@ function commit(mutate: (current: Store) => Store): Promise<void> {
       logger.warn('Could not persist the HTTP cache', { error: String(err) });
     }
   });
-  // Keep the chain alive after a rejection so one failed write does not wedge
-  // every write queued behind it.
-  writeChain = run.catch(() => undefined);
-  return run;
 }
 
 /**
@@ -108,7 +109,7 @@ export async function fetchCachedText(
   url: string,
   fetchText: (url: string) => Promise<string>
 ): Promise<string> {
-  const current = await load();
+  const current = await withCache(load);
   const entry = current[url];
 
   if (entry && (isImmutable(url) || Date.now() - entry.fetchedAt < MAX_AGE_MS)) {
