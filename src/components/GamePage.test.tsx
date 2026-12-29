@@ -153,6 +153,8 @@ it('labels the library and pinned games and keeps the overflow count', () => {
       onOpenPins={action}
     />
   );
+  expect(html).toContain('library-grid-icon');
+  expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   expect(html).toContain('>All Games</span>');
   expect(html).toContain('>Demo 0</span>');
   expect(html).not.toContain('Demo 7');

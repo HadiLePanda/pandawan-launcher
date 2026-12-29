@@ -94,12 +94,22 @@
 
 .games-bar-icon.selected,
 .games-bar-icon.selected:hover {
-  background: color-mix(in srgb, var(--blue) 26%, var(--surface-default));
+  background: color-mix(in srgb, var(--ink-default) 13%, var(--surface-default));
   color: var(--ink-default);
   opacity: 1;
   filter: none;
 }
 
+.library-grid-icon {
+  color: var(--action);
+  fill: color-mix(in srgb, var(--action) 22%, transparent);
+}
+.games-bar-icon.selected .games-bar-label {
+  font-weight: var(--weight-bold);
+}
+.games-bar-icon:not(.selected):not(:hover) .games-bar-label {
+  color: var(--ink-muted);
+}
 .games-bar-label {
   max-width: 110px;
   overflow: hidden;
@@ -128,14 +138,14 @@
   /* Anchors .games-bar-overflow. Without it the badge positions against the
      nearest positioned ancestor instead, landing somewhere across the bar. */
   position: relative;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
+  width: 54px;
+  height: 100%;
+  border-radius: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent;
-  color: var(--ink-dim);
+  color: var(--ink-muted);
   border: none;
   cursor: pointer;
   transition:

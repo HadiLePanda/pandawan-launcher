@@ -105,7 +105,7 @@ export function GamesBar({
           aria-pressed={isOverviewSelected}
           onClick={() => onSelect(null)}
         >
-          <LayoutGrid size={20} />
+          <LayoutGrid className="library-grid-icon" size={21} aria-hidden="true" />
           <span className="games-bar-label">{t('gamesBar.allGames')}</span>
         </button>
       </div>
@@ -133,7 +133,7 @@ export function GamesBar({
         title={t('gamesBar.managePins')}
         onClick={onOpenPins}
       >
-        <Plus size={16} />
+        <Plus size={21} aria-hidden="true" />
         {overflow > 0 && (
           <span className="games-bar-overflow" aria-hidden="true">
             +{overflow}
