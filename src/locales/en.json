@@ -11,22 +11,8 @@
   },
   "store": {
     "title": "Pandawan Store",
-    "subtitle": "The store is not live yet. These are planned items — clicking them will take you to our website when it launches.",
-    "card": {
-      "currency": {
-        "name": "Game Currency",
-        "description": "Top up your in-game wallet for cosmetics and boosts."
-      },
-      "game": {
-        "name": "Game Licenses",
-        "description": "Purchase new games and expansions for your library."
-      },
-      "bundle": {
-        "name": "Bundles & Packs",
-        "description": "Special offers, season passes, and collector packs."
-      }
-    },
-    "visitButton": "Visit Store"
+    "subtitle": "The store is coming soon. You can play these games from your library.",
+    "soon": "Coming soon"
   },
   "titleBar": {
     "serverUnreachable": "Server unreachable"

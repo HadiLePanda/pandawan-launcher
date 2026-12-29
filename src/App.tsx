@@ -636,7 +636,7 @@ function App() {
       );
     }
     if (activeView === 'store') {
-      return <StorePlaceholder />;
+      return <StorePlaceholder games={games} onSelectGame={handleSelectGame} />;
     }
 
     return (

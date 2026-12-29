@@ -1,3 +1,4 @@
+import { StorePlaceholder } from './StorePlaceholder';
 import { GamesHome } from './GamesHome';
 import { VerifyGameModal } from './VerifyGameModal';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -203,4 +204,13 @@ it('offers direct play only for a ready single-game library', () => {
   expect(home({ ...installed, hasUpdate: true })).not.toContain('>Play<');
   expect(home({ ...installed, status: 'running' })).not.toContain('>Play<');
   expect(home(installed, 3)).not.toContain('library-feature');
+});
+
+it('previews the actual catalog without purchase links', () => {
+  const html = renderToStaticMarkup(
+    <StorePlaceholder games={[installed]} onSelectGame={vi.fn()} />
+  );
+  expect(html).toContain('Demo');
+  expect(html).toContain('Game details');
+  expect(html).not.toContain('<a ');
 });

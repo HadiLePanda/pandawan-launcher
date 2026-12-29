@@ -11,22 +11,8 @@
   },
   "store": {
     "title": "Boutique Pandawan",
-    "subtitle": "La boutique n'est pas encore ouverte. Voici les articles prévus — cliquer dessus t'emmènera sur notre site web quand elle sera lancée.",
-    "card": {
-      "currency": {
-        "name": "Monnaie de jeu",
-        "description": "Recharge ton portefeuille en jeu pour des cosmétiques et des bonus."
-      },
-      "game": {
-        "name": "Jeux",
-        "description": "Achète de nouveaux jeux et extensions pour ta bibliothèque."
-      },
-      "bundle": {
-        "name": "Packs & Bundles",
-        "description": "Offres spéciales, season passes et packs collector."
-      }
-    },
-    "visitButton": "Visiter la boutique"
+    "subtitle": "La boutique ouvrira bientôt. Tu peux jouer à ces jeux depuis ta bibliothèque.",
+    "soon": "Bientôt disponible"
   },
   "titleBar": {
     "serverUnreachable": "Serveur injoignable"
