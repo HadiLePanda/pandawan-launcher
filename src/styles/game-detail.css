@@ -92,8 +92,7 @@
 .game-page-logo img,
 .news-thumb img,
 .pin-card-icon img,
-.game-detail-banner-image,
-.game-detail-news-thumb img {
+.game-detail-banner-image {
   width: 100%;
   height: 100%;
   /* Fills its box and crops to it, which is what every artwork slot
@@ -569,23 +568,14 @@ input.pin-search {
 
 .game-detail {
   display: grid;
-  /* Two tracks: the picture capped at 1240, then the leftover. Full width, so the
-     hero starts at the window's left edge and stays there as the window grows. The
-     rail's track is floored at 420 + 2 x 48 so the two columns never touch, and the
-     rail centres itself inside that track (see .game-detail-news). */
-  grid-template-columns: minmax(0, 1240px) minmax(516px, 1fr);
-  /* Zero: a column gap is space between the tracks, so any of it lands on the
-     picture's side and stops the rail's centring from reading as centred. */
-  column-gap: 0;
+  grid-template-columns: minmax(0, 1240px) minmax(360px, 33%);
+  column-gap: 24px;
   width: 100%;
   /* One row, the height of the page. Only the rail's length is unbounded (the item
      count comes from the publisher), so the rail scrolls and the page does not: a
      long list would otherwise stretch the left column and leave a void under the
      screenshots. The left column scrolls instead of clipping. */
   grid-template-rows: 100%;
-  /* Row gap only: a `gap` shorthand would reset the column axis and put the 48 back
-     on the picture's side. */
-  row-gap: var(--space-11);
   padding: var(--space-5) var(--space-8);
   flex: 1;
   min-height: 0;
@@ -1017,26 +1007,13 @@ button.game-channel-badge:hover {
   margin-top: var(--space-6);
   padding: var(--space-5);
   flex-shrink: 0;
-  /* The page canvas, not a card surface: the strip is a well the pictures sit
-     in, so it reads as one object with them rather than as another panel above
-     them.
-     Square, like the banner above it. The banner is the largest object on the
-     page and it has no corner radius at all, so a rounded panel directly beneath
-     it reads as two different objects rather than as one page. The tiles keep the
-     small radius - that is the inside of a thing, which is a different scale from
-     the surface of one. */
-  background: var(--canvas-default);
   border: 1px solid var(--border-default);
-  border-radius: 0;
+  border-radius: 10px;
 }
 
-.game-detail-shots-label,
-.game-detail-news-label {
-  font-size: 0.6875rem;
+.game-detail-shots-label {
+  font-size: 1rem;
   font-weight: var(--weight-semibold);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
 }
 
 .game-detail-shots-row {
@@ -1236,15 +1213,9 @@ button.game-channel-badge:hover {
 /* The one scroller on the page. Its bar lands at the window's edge, in the
    page's own 24px padding, so it never appears between the two columns. */
 .game-detail-news {
-  /* Centred in whatever the picture's cap left over, and never so wide that the
-     separation collapses. On the track rather than as a margin: the track is what
-     is wider than the rail, so `auto` margins here would push it right again
-     rather than centre it.
-     The middle term is the track minus the separation on both sides, so what
-     `justify-self` divides is never smaller than 96. A plain `100%` would fill the
-     track exactly and put the rail back against the picture. */
+  max-width: 520px;
+  width: 100%;
   justify-self: center;
-  width: clamp(420px, calc(100% - 2 * var(--space-11)), 520px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -1258,7 +1229,10 @@ button.game-channel-badge:hover {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding-bottom: var(--space-4);
+  padding: 10px 0 18px;
+  font-size: 1.5rem;
+  font-weight: var(--weight-bold);
+  border-bottom: 1px solid var(--border-default);
   background: var(--canvas-default);
 }
 
@@ -1285,63 +1259,46 @@ button.game-channel-badge:hover {
   gap: var(--space-7);
 }
 
-/* No card background. The aside sits beside the game's own content, and a filled
-   panel per article made it read as a fourth surface competing with the banner.
-   The image carries the shape; a hairline and a hover tint carry the click. */
 .game-detail-news-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: 0 0 12px;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
-  cursor: pointer;
+  align-items: flex-start;
+  gap: 12px;
   text-align: left;
-  transition: opacity var(--ease-hover);
-}
-
-.game-detail-news-card:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.game-detail-news-card:hover {
-  opacity: 0.75;
-}
-
-.game-detail-news-thumb {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--surface-light);
-}
-
-.game-detail-news-card-title {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
   color: var(--ink-default);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  cursor: pointer;
+  padding: 4px 4px 20px;
 }
-
+.game-detail-news-card:not(:last-child) {
+  border-bottom: 1px solid var(--border-default);
+}
+.game-detail-news-card:focus-visible {
+  outline-offset: -2px;
+}
+.game-detail-news-card time {
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+.game-detail-news-card-title {
+  font-weight: var(--weight-bold);
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
 .game-detail-news-card-excerpt {
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #bdc3ce;
 }
-
-.game-detail-news-empty {
-  font-size: 0.8125rem;
-  color: var(--ink-muted);
+.game-detail-read {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #6cb5ff;
+  font-weight: 600;
 }
-
+.game-detail-news-card:hover .game-detail-read {
+  text-decoration: underline;
+}
 /* The 1280x720 minimum is the window with no height to spare, so the picture and
    the strip both give up some: the strip's tiles get smaller and the picture keeps
    its width while the 42vh cap crops a little art. Keyed on height, because the

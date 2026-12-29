@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   HardDrive,
   Newspaper,
+  ArrowRight,
 } from 'lucide-react';
 import { cn, formatBytes, formatPlaytime, getTimeAgo } from '@/lib/utils';
 import { handleImageError, resolveNewsImage } from '@/lib/cdn';
@@ -194,7 +195,7 @@ export function GamePage({
   onSelectNewsArticle,
   onCancel,
 }: GamePageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const [activeModal, setActiveModal] = useState<'patchNotes' | 'news' | 'info' | null>(null);
   // Which screenshot the lightbox shows, by index. null is closed.
@@ -517,42 +518,32 @@ export function GamePage({
         </div>
 
         <aside className="game-detail-news">
-          {hasGameNews && <h2 className="game-detail-news-label">{t('gamePage.news')}</h2>}
+          {hasGameNews && <h2 className="game-detail-news-label">{t('gamePage.latestNews')}</h2>}
           {hasGameNews ? (
             <div className="game-detail-news-list">
               {gameNews.map((item) => (
-                <article
+                <button
+                  type="button"
                   key={item.id}
                   className="game-detail-news-card"
                   onClick={() => onSelectNewsArticle?.(item.id)}
-                  // The card is the only way into the article, so it has to behave as a
-                  // control: an article with onClick is not focusable and cannot be
-                  // opened from a keyboard at all.
-                  role="button"
-                  tabIndex={0}
                   aria-label={item.title}
-                  title={item.title}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectNewsArticle?.(item.id);
-                    }
-                  }}
                 >
-                  {/* The game's own artwork stands in when an item has no image of its
-                  own, so this list never shows ragged thumbnails. */}
-                  <div className="game-detail-news-thumb">
-                    <img
-                      src={resolveNewsImage(item, game.info)}
-                      alt=""
-                      onError={handleImageError}
-                    />
-                  </div>
-                  <div className="game-detail-news-body">
-                    <h3 className="game-detail-news-card-title">{item.title}</h3>
-                    <p className="game-detail-news-card-excerpt">{item.excerpt}</p>
-                  </div>
-                </article>
+                  <time dateTime={item.date}>
+                    {new Date(item.date).toLocaleDateString(
+                      i18n.language === 'fr' ? 'fr-FR' : 'en-GB',
+                      { day: 'numeric', month: 'short', year: 'numeric' }
+                    )}
+                  </time>
+                  <span className="game-detail-news-card-title">{item.title}</span>
+                  {item.excerpt && (
+                    <span className="game-detail-news-card-excerpt">{item.excerpt}</span>
+                  )}
+                  <span className="game-detail-read">
+                    {t('gamePage.readMore')}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </span>
+                </button>
               ))}
             </div>
           ) : (

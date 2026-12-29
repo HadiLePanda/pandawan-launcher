@@ -58,6 +58,24 @@ function render(game: Game, news: NewsItem[] = []) {
 }
 
 describe('game page', () => {
+  it('keeps game news accessible without repeating the banner', () => {
+    const item = {
+      id: '1',
+      gameId: 'demo',
+      title: 'Playtest',
+      excerpt: 'Ready',
+      date: '2026-09-30T12:00:00Z',
+      imageUrl: 'banner.png',
+    };
+    const html = render(installed, [
+      item,
+      { ...item, id: '2', gameId: 'other', title: 'Other news' },
+    ]);
+    expect(html.match(/src="banner.png"/g)).toHaveLength(1);
+    expect(html).toMatch(/<button[^>]+aria-label="Playtest"/);
+    expect(html).toContain('Read more');
+    expect(html).not.toContain('Other news');
+  });
   it('only offers a channel menu when a different channel is available', () => {
     expect(render(installed)).not.toContain('aria-label="Channel Alpha"');
     const html = render({
