@@ -103,9 +103,6 @@
   z-index: 30;
 }
 
-/* Green while bytes are arriving, blue once the update is staged. The colour is
-   never the only signal: the banner and the chip always carry the label and the
-   percentage. */
 .update-progress-line-fill {
   height: 100%;
   background: var(--action);

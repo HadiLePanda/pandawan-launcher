@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModalDialog } from '@components/modalFocus';
-import { useUpdaterStore, downloadAndInstall } from '@/lib/updater-service';
+import { useUpdaterStore } from '@/lib/updater-service';
 import { formatBytes, cn } from '@/lib/utils';
 import { formatSpeed } from '@/lib/download-channel';
 
@@ -34,7 +34,7 @@ export function UpdatePopover({ open, onRestart, gameRunning }: UpdatePopoverPro
   }, [downloadedBytes]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || status !== 'downloading') return;
     let lastBytes = bytesRef.current;
     let lastAt = performance.now();
     const id = window.setInterval(() => {
@@ -46,14 +46,14 @@ export function UpdatePopover({ open, onRestart, gameRunning }: UpdatePopoverPro
       if (elapsed > 0 && delta > 0) setSpeed(Math.round(delta / elapsed));
     }, 600);
     return () => window.clearInterval(id);
-  }, [open]);
+  }, [open, status]);
 
   // Focus lands on the action and returns to the chip on close. Escape is left to
   // MainNav's document listener, which owns the popover's open state. Not
   // trapped: it overlays the page, it is not a modal dialog over it.
   const popoverRef = useModalDialog<HTMLDivElement>({ open, trap: false });
 
-  if (!open) return null;
+  if (!open || (status !== 'ready' && status !== 'downloading')) return null;
 
   const pct =
     totalBytes && totalBytes > 0
@@ -103,17 +103,6 @@ export function UpdatePopover({ open, onRestart, gameRunning }: UpdatePopoverPro
             onClick={onRestart}
           >
             {t('updatePopover.restart')}
-          </button>
-        </div>
-      )}
-      {!staged && status === 'available' && (
-        <div className="update-popover-actions">
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            onClick={() => void downloadAndInstall()}
-          >
-            {t('updatePopover.update')}
           </button>
         </div>
       )}

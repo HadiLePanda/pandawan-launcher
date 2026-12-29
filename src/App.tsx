@@ -310,10 +310,6 @@ function App() {
     void markTrayHintShown();
   }, [markTrayHintShown]);
 
-  // The nav button and the banner are two views of the same updater state. The
-  // button is the persistent affordance; the banner is the launch-time prompt
-  // that an update exists (and carries download progress), dismissible for the
-  // session.
   const updaterStatus = useUpdaterStore((s) => s.status);
   const updaterVersion = useUpdaterStore((s) => s.version);
   const updaterDownloadedBytes = useUpdaterStore((s) => s.downloadedBytes);
@@ -385,11 +381,7 @@ function App() {
         void quitLauncher();
       }
     });
-    // A tray-initiated check has no window to report into: the launcher is hidden
-    // in the tray by definition, and every outcome - found, already current, or
-    // failed - only ever reached the update banner and popover. So the check ran
-    // and the result was invisible, which is why this looked like it did nothing.
-    // A notification is the one surface that exists while the window does not.
+    // A tray check must report its result even when the window is hidden.
     const check = listen('tray-check-updates', async () => {
       const result = await checkForUpdates({ manual: true });
       const version = useUpdaterStore.getState().version;
@@ -400,9 +392,6 @@ function App() {
             ? t('tray.updateFailed')
             : t('tray.updateUpToDate');
       try {
-        // Permission was already asked for by the tray hint; a refusal here just
-        // means the result stays in the banner, which is where it will be next
-        // time the window opens.
         if (!(await isPermissionGranted())) return;
         sendNotification({ title: 'Pandawan Launcher', body });
       } catch (err) {
@@ -675,10 +664,6 @@ function App() {
 
   return (
     <div className="relative h-screen max-h-screen flex flex-col bg-transparent text-ink overflow-hidden">
-      {/* The only progress bar. Full width at the very top edge of the app, above
-          the title bar, so it reads as chrome rather than a border of the nav and
-          never fights the games list. Tinted by state, but never colour alone:
-          the banner and the chip always carry the label and the percentage. */}
       {updaterProgress != null && (
         <div
           className="update-progress-line"
@@ -686,10 +671,9 @@ function App() {
           aria-valuenow={updaterProgress}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={t('updateBanner.downloading', {
-            version: updaterVersion ?? '',
-            progress: ` ${updaterProgress}%`,
-          })}
+          aria-label={
+            updaterStatus === 'ready' ? t('topBar.restartToUpdate') : t('topBar.downloading')
+          }
         >
           <div
             className={`update-progress-line-fill${
@@ -728,6 +712,7 @@ function App() {
           updaterStatus === 'ready'
             ? {
                 version: updaterVersion,
+                progress: updaterProgress,
                 ready: updaterStatus === 'ready',
                 downloading: updaterStatus === 'downloading',
                 errored: updaterStatus === 'available' && Boolean(updaterError),

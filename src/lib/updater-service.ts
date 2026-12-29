@@ -176,14 +176,13 @@ export async function downloadAndInstall(): Promise<void> {
       }
     });
     logger.info('Launcher update installed, restart required');
-    // Re-surface the banner (even if dismissed) so the user can restart.
     useUpdaterStore.setState({ status: 'ready', dismissed: false });
     syncTrayUpdateState('ready');
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error('Launcher update download failed', { error: message });
     // Back to available so the user can retry.
-    useUpdaterStore.setState({ status: 'available', error: message });
+    useUpdaterStore.setState({ status: 'available', error: message, dismissed: false });
     syncTrayUpdateState('available');
   }
 }
@@ -196,7 +195,7 @@ export async function restartToApplyUpdate(): Promise<void> {
     logger.error('Failed to relaunch launcher', { error: message });
     // A refused relaunch used to be log-only, so the Restart button did nothing
     // visible. The status stays `ready`; the error is what the panel reports.
-    useUpdaterStore.setState({ error: message });
+    useUpdaterStore.setState({ error: message, dismissed: false });
   }
 }
 

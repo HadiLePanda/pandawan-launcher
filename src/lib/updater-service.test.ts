@@ -171,7 +171,6 @@ describe('updater-service', () => {
       expect(state.status).toBe('ready');
       expect(state.downloadedBytes).toBe(100);
       expect(state.totalBytes).toBe(100);
-      // Ready state re-surfaces the banner so the user can restart
       expect(state.dismissed).toBe(false);
     });
 
@@ -185,11 +184,13 @@ describe('updater-service', () => {
       );
       await service.checkForUpdates();
 
+      service.useUpdaterStore.getState().dismissBanner();
       await service.downloadAndInstall();
 
       const state = service.useUpdaterStore.getState();
       expect(state.status).toBe('available');
       expect(state.error).toBe('signature mismatch');
+      expect(state.dismissed).toBe(false);
     });
 
     it('is a no-op when no update has been checked', async () => {

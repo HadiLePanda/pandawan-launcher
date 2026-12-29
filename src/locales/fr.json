@@ -260,22 +260,20 @@
     "store": "Boutique",
     "update": "Mettre à jour",
     "downloading": "Téléchargement…",
-    "updateFailed": "Échec de la mise à jour — réessaie",
+    "updateFailed": "Réessayer la mise à jour",
     "updateTo": "Mettre à jour vers v{{version}}",
     "updateTooltip": "Pandawan Launcher v{{version}}",
     "restartToUpdate": "Redémarrer pour mettre à jour",
     "updating": "Mise à jour…",
     "restartWhileGameRunning": "Un jeu est en cours. Redémarrer maintenant arrêtera le suivi de cette session — son temps de jeu ne sera pas enregistré. Redémarrer quand même ?",
     "catalogStale": "De nouveaux jeux ou mises à jour sont disponibles — actualise pour les charger",
-    "mainNavigation": "Navigation principale"
+    "mainNavigation": "Navigation principale",
+    "downloadProgress": "Téléchargement {{percent}} %"
   },
   "updateBanner": {
-    "available": "Mise à jour v{{version}} disponible",
     "dismiss": "Ignorer la bannière de mise à jour",
-    "downloadFailed": "échec du téléchargement, réessaie",
-    "downloading": "Téléchargement de la mise à jour v{{version}}…{{progress}}",
-    "ready": "La mise à jour v{{version}} est prête à être installée",
-    "update": "Mettre à jour"
+    "downloadFailed": "Échec du téléchargement. Clique sur Réessayer la mise à jour.",
+    "restartFailed": "Échec du redémarrage. Ferme puis rouvre le launcher pour terminer la mise à jour."
   },
   "updatePopover": {
     "title": "Détails de la mise à jour",
@@ -284,8 +282,7 @@
     "bytes": "{{done}} sur {{total}}",
     "readyBody": "Redémarre maintenant, ou la mise à jour s'appliquera la prochaine fois que tu quittes le launcher.",
     "gameRunningNote": "Un jeu est en cours. Redémarrer maintenant n'enregistrerait pas le temps de jeu de cette session — la mise à jour s'appliquera la prochaine fois que tu quitteras.",
-    "restart": "Redémarrer pour mettre à jour",
-    "update": "Mettre à jour"
+    "restart": "Redémarrer pour mettre à jour"
   },
   "verifyGameModal": {
     "progress": "{{checked}} / {{total}}",

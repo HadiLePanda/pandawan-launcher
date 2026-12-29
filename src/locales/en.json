@@ -260,22 +260,20 @@
     "store": "Store",
     "update": "Update",
     "downloading": "Downloading…",
-    "updateFailed": "Update failed — retry",
+    "updateFailed": "Retry update",
     "updateTo": "Update to v{{version}}",
     "updateTooltip": "Pandawan Launcher v{{version}}",
     "restartToUpdate": "Restart to update",
     "updating": "Updating…",
     "restartWhileGameRunning": "A game is running. Restarting now stops tracking this session — its playtime will not be recorded. Restart anyway?",
     "catalogStale": "New games or updates are available — refresh to load",
-    "mainNavigation": "Main navigation"
+    "mainNavigation": "Main navigation",
+    "downloadProgress": "Downloading {{percent}}%"
   },
   "updateBanner": {
-    "available": "Update v{{version}} available",
     "dismiss": "Dismiss update banner",
-    "downloadFailed": "download failed, try again",
-    "downloading": "Downloading update v{{version}}…{{progress}}",
-    "ready": "Update v{{version}} is ready to install",
-    "update": "Update"
+    "downloadFailed": "Launcher update failed. Select Retry update to try again.",
+    "restartFailed": "Restart failed. Close and reopen the launcher to finish updating."
   },
   "updatePopover": {
     "title": "Update details",
@@ -284,8 +282,7 @@
     "bytes": "{{done}} of {{total}}",
     "readyBody": "Restart now, or it applies the next time you quit the launcher.",
     "gameRunningNote": "A game is running. Restarting now would not record this session's playtime — the update applies the next time you quit.",
-    "restart": "Restart to update",
-    "update": "Update"
+    "restart": "Restart to update"
   },
   "verifyGameModal": {
     "progress": "{{checked}} / {{total}}",

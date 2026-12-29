@@ -46,6 +46,7 @@ interface MainNavProps {
   /** Launcher self-update: an available version, and whether it is downloaded. */
   launcherUpdate?: {
     version: string | null;
+    progress: number | null;
     ready: boolean;
     downloading: boolean;
     errored: boolean;
@@ -224,7 +225,7 @@ export function MainNav({
     if (!confirmRestartWhileGameRunning(gameRunning ?? false)) return;
     setMenu(null);
     setIsRestarting(true);
-    void restartToApplyUpdate();
+    void restartToApplyUpdate().finally(() => setIsRestarting(false));
   };
 
   // The chip is the one place the update state and its action live. Restart is a
@@ -240,6 +241,7 @@ export function MainNav({
       toggle('update');
       return;
     }
+    setMenu(null);
     onLauncherUpdateClick();
   };
 
@@ -248,7 +250,9 @@ export function MainNav({
     : launcherUpdate?.ready
       ? t('topBar.restartToUpdate')
       : launcherUpdate?.downloading
-        ? t('topBar.downloading')
+        ? launcherUpdate.progress == null
+          ? t('topBar.downloading')
+          : t('topBar.downloadProgress', { percent: launcherUpdate.progress })
         : launcherUpdate?.errored
           ? t('topBar.updateFailed')
           : launcherUpdate?.version
@@ -349,9 +353,6 @@ export function MainNav({
       </div>
 
       <div className="main-nav-right no-drag">
-        {/* Blue, and only present when there is something to act on. The banner
-            handled this before; a button next to Notifications is reachable from
-            every view and does not compete for vertical space. */}
         {(launcherUpdate || isRestarting) && (
           <div className="relative" ref={menu === 'update' ? menuRef : null}>
             <button
@@ -362,7 +363,9 @@ export function MainNav({
               )}
               onClick={handleUpdateChipClick}
               disabled={isRestarting}
-              aria-label={updateChipTitle}
+              aria-label={updateChipText}
+              aria-expanded={launcherUpdate?.downloading ? menu === 'update' : undefined}
+              aria-haspopup={launcherUpdate?.downloading ? 'dialog' : undefined}
               title={updateChipTitle}
               data-testid="launcher-update"
             >
