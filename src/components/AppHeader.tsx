@@ -360,7 +360,7 @@ export function MainNav({
             onClick={onGamesClick}
             role="tab"
             aria-selected={activeView === 'games'}
-            className={cn('nav-tab', activeView === 'games' && 'nav-tab-active')}
+            className="nav-tab"
           >
             {t('topBar.games')}
           </button>
@@ -369,7 +369,7 @@ export function MainNav({
             onClick={onNewsClick}
             role="tab"
             aria-selected={activeView === 'news'}
-            className={cn('nav-tab', activeView === 'news' && 'nav-tab-active')}
+            className="nav-tab"
           >
             {t('topBar.news')}
           </button>

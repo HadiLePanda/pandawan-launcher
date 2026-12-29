@@ -110,7 +110,10 @@
   /* Window chrome. The splash drag region sums these two, so its grab area
      matches the title bar plus the nav instead of a second guessed height. */
   --title-bar-height: 32px;
-  --main-nav-height: 54px;
+  --main-nav-height: 64px;
+  --header-top: #20252c;
+  --header-bottom: #191e25;
+  --header-accent: #79baff;
   --library-width: 152px;
 
   /* Pandawan Corp — Dark Mode: Neutral Slate */
@@ -235,6 +238,9 @@
 /* Pandawan Corp — Light Mode: Neutral Parchment */
 .light {
   color-scheme: light;
+  --header-top: var(--canvas-light);
+  --header-bottom: var(--surface-light);
+  --header-accent: var(--blue);
   --canvas-default: #f7f5f0;
   --canvas-light: #ffffff;
   --canvas-elevated: #efebe3;

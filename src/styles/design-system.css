@@ -192,7 +192,7 @@ Component Design System
 .title-bar {
   height: var(--title-bar-height);
   width: 100%;
-  background: var(--canvas-default);
+  background: var(--header-top);
   display: flex;
   align-items: center;
   flex-shrink: 0;
@@ -258,7 +258,7 @@ Component Design System
   position: relative;
   height: var(--main-nav-height);
   width: 100%;
-  background: var(--canvas-default);
+  background: linear-gradient(var(--header-top), var(--header-bottom));
   display: flex;
   align-items: center;
   padding: 0 12px;
@@ -280,7 +280,7 @@ Component Design System
 }
 .nav-sections {
   display: flex;
-  align-self: flex-end;
+  height: 100%;
 }
 .main-nav > .cluster {
   height: 100%;
@@ -334,24 +334,26 @@ Component Design System
 }
 
 .nav-tab {
-  height: 48px;
+  position: relative;
   padding: 0 16px;
-  color: var(--ink-muted);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
+  color: color-mix(in srgb, var(--ink-muted) 80%, var(--ink-default));
+  font-size: 1.125rem;
+  font-weight: var(--weight-semibold);
   border: 0;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: transparent;
   cursor: pointer;
 }
-.nav-tab:hover {
-  background: var(--surface-hover);
+.nav-tab:hover,
+.nav-tab[aria-selected='true'] {
   color: var(--ink-default);
 }
-.nav-tab-active,
-.nav-tab-active:hover {
-  background: var(--surface-default);
-  color: var(--ink-default);
+.nav-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 16px 9px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--header-accent);
 }
 
 .icon-btn {
