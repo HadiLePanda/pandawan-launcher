@@ -258,6 +258,21 @@ describe('store loadGames update checks', () => {
     });
   });
 
+  it('keeps local test game records out of the production library', async () => {
+    vi.stubEnv('DEV', false);
+    try {
+      vi.mocked(loadInstalledGames).mockResolvedValueOnce([
+        makeInstallation(),
+        { ...makeInstallation(), game_id: 'pandawan-test-game' },
+      ]);
+      const get = store.useLauncherStore.getState;
+      await get().loadGames();
+      expect(get().games.map((g) => g.info.id)).toEqual(['game-1']);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('clears installation data on uninstall and ignores a late update check', async () => {
     const get = store.useLauncherStore.getState;
     store.useLauncherStore.setState({
