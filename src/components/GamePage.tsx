@@ -612,6 +612,9 @@ export function GameDetailsModal({
           {view === 'info' && (
             <div className="stack-md">
               <div className="game-page-header">
+                {game.info.bannerUrl && (
+                  <img className="info-art" alt="" src={game.info.bannerUrl} />
+                )}
                 <div className="game-page-logo">
                   {game.info.iconUrl ? (
                     <img src={game.info.iconUrl} alt={game.info.name} />
@@ -644,7 +647,7 @@ export function GameDetailsModal({
                 <p className="game-page-desc selectable">{game.info.description}</p>
               )}
 
-              <div className="game-info-grid">
+              <dl className="game-info-grid">
                 <InfoRow label={t('gamePage.version')} value={buildLabel} />
                 <InfoRow label={t('gamePage.size')} value={formatBytes(game.info.sizeBytes)} />
                 <InfoRow
@@ -681,7 +684,7 @@ export function GameDetailsModal({
                       .join(', ')}
                   />
                 )}
-              </div>
+              </dl>
             </div>
           )}
 
@@ -749,8 +752,8 @@ export function GameDetailsModal({
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="game-info-row">
-      <span className="game-info-label">{label}</span>
-      <span className="game-info-value">{value}</span>
+      <dt className="game-info-label">{label}</dt>
+      <dd className="game-info-value">{value}</dd>
     </div>
   );
 }

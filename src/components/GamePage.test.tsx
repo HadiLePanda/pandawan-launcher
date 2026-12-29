@@ -1,3 +1,4 @@
+import { GameDetailsModal } from './GamePage';
 import { StorePlaceholder } from './StorePlaceholder';
 import { GamesHome } from './GamesHome';
 import { VerifyGameModal } from './VerifyGameModal';
@@ -207,4 +208,13 @@ it('previews the actual catalog without purchase links', () => {
   expect(html).toContain('Demo');
   expect(html).toContain('Game details');
   expect(html).not.toContain('<a ');
+});
+
+it('pairs game information with its own cover and labeled values', () => {
+  const html = renderToStaticMarkup(
+    <GameDetailsModal game={installed} news={[]} view="info" onClose={vi.fn()} />
+  );
+  expect(html).toContain('info-art');
+  expect(html).toContain('<dt');
+  expect(html).toContain('1.0.0-alpha.1');
 });
