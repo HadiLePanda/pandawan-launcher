@@ -128,9 +128,9 @@ describe('store update-notification gating', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([makeInstallation()]);
     await setSettings(makeSettings({ gamesInstallPath: 'D:/empty' }));
-    expect(store.useLauncherStore.getState().games[0].status).toBe('not_installed');
+    expect(store.useLauncherStore.getState().games[0]?.status).toBe('not_installed');
     await setSettings(makeSettings());
-    expect(store.useLauncherStore.getState().games[0].status).toBe('installed');
+    expect(store.useLauncherStore.getState().games[0]?.status).toBe('installed');
   });
 
   it('notifies exactly once across repeated detections of the same update', async () => {
