@@ -272,15 +272,10 @@
 
 /* Progress bar smooth transition */
 
-/* Focus styles - accent glow */
-button:focus-visible,
-a:focus-visible,
-input:focus-visible {
-  outline: 2px solid var(--accent);
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ink-muted);
   outline-offset: 2px;
 }
-
-/* Enhanced focus ring */
 
 .no-drag {
   -webkit-app-region: no-drag;
@@ -349,7 +344,7 @@ input[type='range']:hover::-webkit-slider-thumb {
   box-shadow: 0 0 10px var(--accent-glow);
 }
 
-input[type='range']:focus::-webkit-slider-thumb {
+input[type='range']:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 2px var(--accent-muted);
 }
 
@@ -371,12 +366,6 @@ select {
   transition:
     border-color var(--ease-hover),
     box-shadow var(--ease-hover);
-}
-
-select:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-muted);
 }
 
 select option,
@@ -411,16 +400,6 @@ input[type='search'] {
   transition:
     border-color var(--ease-hover),
     box-shadow var(--ease-hover);
-}
-
-input[type='text']:focus,
-input[type='number']:focus,
-input[type='password']:focus,
-input[type='email']:focus,
-input[type='search']:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-muted);
 }
 
 input[type='text']::placeholder,

@@ -86,11 +86,6 @@ Component Design System
   transform: scale(0.97);
 }
 
-.btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .btn:disabled,
 .btn[aria-disabled='true'] {
   opacity: 0.6;

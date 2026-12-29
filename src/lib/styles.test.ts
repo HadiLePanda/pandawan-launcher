@@ -222,3 +222,17 @@ it('uses theme colours for the latest news text and link on light backgrounds', 
   expect(colors.get('.game-detail-news-card-excerpt')).toBe('#bdc3ce');
   expect(colors.get('.game-detail-read')).toBe('#6cb5ff');
 });
+
+it('shows a neutral keyboard focus ring without a persistent blue select border', () => {
+  const css = parseStylesheet();
+  const outlines: string[] = [];
+  css.walkRules((rule) => {
+    if (rule.selectors.includes('select:focus')) throw new Error('Use :focus-visible for controls');
+    if (rule.selector.includes(':focus-visible'))
+      rule.walkDecls('outline', (d) => {
+        outlines.push(d.value);
+      });
+  });
+  expect(outlines).toContain('2px solid var(--ink-muted)');
+  expect(outlines).not.toContain('2px solid var(--accent)');
+});
