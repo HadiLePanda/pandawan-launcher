@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" fill="#282729">
-  <circle id="backdrop" cx="50" cy="50" r="50" fill="none"/>
+  <circle id="backdrop" cx="50" cy="50" r="50" fill="#ffb4cd"/>
   <g id="ear">
     <circle cx="23" cy="29" r="14"/>
     <circle cx="24" cy="30" r="8" fill="#19181a"/>
@@ -15,4 +15,4 @@
     <circle cx="63" cy="55" r="2.1" fill="white"/>
   </g>
   <path fill="#19181a" d="M45 66C45 62 55 62 55 66C55 71 45 71 45 66Z"/>
-</svg>
+<g fill="#e99a9e"><ellipse cx="26" cy="72" rx="6" ry="3"/><ellipse cx="74" cy="72" rx="6" ry="3"/></g></svg>

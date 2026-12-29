@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" fill="#282729">
+  <circle id="backdrop" cx="50" cy="50" r="50" fill="#c2acf8"/>
+  <g id="ear">
+    <circle cx="23" cy="29" r="14"/>
+    <circle cx="24" cy="30" r="8" fill="#19181a"/>
+  </g>
+  <use href="#ear" x="54"/>
+  <path fill="#fcf8ef" d="M50 21C72 21 91 42 91 63C91 81 75 89 50 89S9 81 9 63C9 42 28 21 50 21Z"/>
+  <ellipse id="patch" cx="31" cy="58" rx="11" ry="15" transform="rotate(37 31 58)" fill="#454143"/>
+  <use href="#patch" transform="translate(100 0) scale(-1 1)"/>
+  <g id="eyes" fill="#19181a"></g>
+  <path fill="#19181a" d="M45 66C45 62 55 62 55 66C55 71 45 71 45 66Z"/>
+<path d="M28 58q7 6 14 0M58 58q7 6 14 0" fill="none" stroke="#18161a" stroke-width="3" stroke-linecap="round"/></svg>

@@ -124,7 +124,6 @@ async function main() {
   const lids = (height) =>
     `<path d="M28 58Q33 ${height} 38 58M62 58Q67 ${height} 72 58" fill="none" stroke="#fcf8ef" stroke-width="2.7" stroke-linecap="round"/>`;
   const faces = {
-    panda: ['none'],
     'panda-mint': ['#59edb5'],
     'panda-blue': ['#8db9ec', lids(64)],
     'panda-coral': ['#f6a596', lids(51)],
@@ -132,10 +131,26 @@ async function main() {
       '#f4cb7c',
       '<ellipse cx="35" cy="58" rx="5.6" ry="7"/><circle cx="37" cy="55" r="2.1" fill="white"/><path d="M62 58Q67 52 72 58" fill="none" stroke="#fcf8ef" stroke-width="2.7" stroke-linecap="round"/>',
     ],
+    'panda-lilac': [
+      '#c2acf8',
+      '',
+      '<path d="M28 58q7 6 14 0M58 58q7 6 14 0" fill="none" stroke="#18161a" stroke-width="3" stroke-linecap="round"/>',
+    ],
+    'panda-rose': [
+      '#ffb4cd',
+      null,
+      '<g fill="#e99a9e"><ellipse cx="26" cy="72" rx="6" ry="3"/><ellipse cx="74" cy="72" rx="6" ry="3"/></g>',
+    ],
+    'panda-jade': [
+      '#65ccca',
+      null,
+      '<g stroke="#161c25" stroke-width="3" fill="none"><circle cx="33" cy="57" r="15"/><circle cx="67" cy="57" r="15"/><path d="M48 55h4"/></g>',
+    ],
   };
-  for (const [id, [color, eyes]] of Object.entries(faces)) {
+  for (const [id, [color, eyes, detail]] of Object.entries(faces)) {
     let svg = face.replace('#59edb5', color);
-    if (eyes) svg = svg.replace(/(<g id="eyes"[^>]*>)[^]*?<\/g>/, `$1${eyes}</g>`);
+    if (eyes != null) svg = svg.replace(/(<g id="eyes"[^>]*>)[^]*?<\/g>/, `$1${eyes}</g>`);
+    if (detail) svg = svg.replace('</svg>', detail + '</svg>');
     fs.writeFileSync(path.join(AVATARS_DIR, id + '.svg'), svg);
   }
 

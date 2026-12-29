@@ -72,10 +72,10 @@ it('keeps the mint avatar and both mascot images in sync with the source', async
   }
 });
 
-it('leaves the neutral panda background transparent', async () => {
-  const pixels = await sharp('public/avatars/panda.svg').resize(100).ensureAlpha().raw().toBuffer();
-  expect(pixels[(5 * 100 + 50) * 4 + 3]).toBe(0);
-  expect(pixels[(50 * 100 + 50) * 4 + 3]).toBe(255);
+it('defaults legacy and unknown avatars to mint', () => {
+  expect(AVATAR_IDS).toHaveLength(7);
+  for (const id of ['panda', 'unknown', null])
+    expect(avatarUrl(id)).toBe('/avatars/panda-mint.svg');
 });
 
 if (process.env.LAUNCHER_EXE) {

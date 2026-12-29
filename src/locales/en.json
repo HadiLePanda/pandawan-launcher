@@ -176,11 +176,13 @@
         "description": "Choose how you appear in the launcher",
         "title": "Profile picture",
         "options": {
-          "panda": "Black and white",
           "panda-blue": "Blue",
           "panda-coral": "Coral",
           "panda-mint": "Mint",
-          "panda-gold": "Gold"
+          "panda-gold": "Gold",
+          "panda-lilac": "Sleepy lilac",
+          "panda-rose": "Blushing rose",
+          "panda-jade": "Jade with glasses"
         }
       },
       "comingSoon": "Full account features are coming soon."

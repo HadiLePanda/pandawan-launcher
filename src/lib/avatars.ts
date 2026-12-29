@@ -1,14 +1,16 @@
 export const AVATAR_IDS = [
-  'panda',
+  'panda-mint',
   'panda-blue',
   'panda-coral',
-  'panda-mint',
   'panda-gold',
+  'panda-lilac',
+  'panda-rose',
+  'panda-jade',
 ] as const;
 
 export type AvatarId = (typeof AVATAR_IDS)[number];
 
-export const DEFAULT_AVATAR_ID: AvatarId = 'panda';
+export const DEFAULT_AVATAR_ID: AvatarId = 'panda-mint';
 
 export function avatarUrl(avatarId: string | undefined | null): string {
   const id = AVATAR_IDS.includes(avatarId as AvatarId) ? (avatarId as AvatarId) : DEFAULT_AVATAR_ID;

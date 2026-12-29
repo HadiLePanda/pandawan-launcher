@@ -17,7 +17,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { useLauncherStore } from '@/lib/store';
-import { avatarUrl } from '@/lib/avatars';
+import { AVATAR_IDS, avatarUrl, type AvatarId } from '@/lib/avatars';
 import * as gameService from '@/lib/game-service';
 import { commands } from '@/lib/commands';
 import { unwrapResult } from '@/lib/errors';
@@ -473,18 +473,15 @@ function AccountSettings() {
   const { t } = useTranslation();
   const avatarId = useLauncherStore((s) => s.avatarId);
   const setAvatarId = useLauncherStore((s) => s.setAvatarId);
-  // The picker tells five near-identical pandas apart by colour, so the colour is
-  // the name. The id is an internal key that would be announced as "panda-blue", so
-  // each one is translated. Listed rather than looked up by key: the coverage
-  // scanner only sees `t()` calls with a literal key, and a template literal would
-  // leave all five keys looking unused and fail the parity test.
-  const options = [
-    { id: 'panda', label: t('settings.account.avatar.options.panda') },
-    { id: 'panda-blue', label: t('settings.account.avatar.options.panda-blue') },
-    { id: 'panda-coral', label: t('settings.account.avatar.options.panda-coral') },
-    { id: 'panda-mint', label: t('settings.account.avatar.options.panda-mint') },
-    { id: 'panda-gold', label: t('settings.account.avatar.options.panda-gold') },
-  ];
+  const labels: Record<AvatarId, string> = {
+    'panda-mint': t('settings.account.avatar.options.panda-mint'),
+    'panda-blue': t('settings.account.avatar.options.panda-blue'),
+    'panda-coral': t('settings.account.avatar.options.panda-coral'),
+    'panda-gold': t('settings.account.avatar.options.panda-gold'),
+    'panda-lilac': t('settings.account.avatar.options.panda-lilac'),
+    'panda-rose': t('settings.account.avatar.options.panda-rose'),
+    'panda-jade': t('settings.account.avatar.options.panda-jade'),
+  };
   return (
     <div className="setting-group">
       <SettingItem
@@ -493,7 +490,7 @@ function AccountSettings() {
         description={t('settings.account.avatar.description')}
       >
         <div className="avatar-picker">
-          {options.map(({ id, label }) => (
+          {AVATAR_IDS.map((id) => (
             <button
               key={id}
               type="button"
@@ -501,8 +498,8 @@ function AccountSettings() {
               className={cn('avatar-option', avatarId === id && 'avatar-option-selected')}
               // Selection is a green ring around the image and nothing else.
               aria-pressed={avatarId === id}
-              aria-label={label}
-              title={label}
+              aria-label={labels[id]}
+              title={labels[id]}
             >
               <img src={avatarUrl(id)} alt="" className="avatar-image" />
             </button>
