@@ -189,12 +189,12 @@
     "general": {
       "installLocation": {
         "browse": "Parcourir",
-        "description": "Sélectionne le dossier qui contient tes dossiers de jeux. Ce choix ne déplace pas les fichiers.",
+        "description": "SÃ©lectionne le dossier qui contient tes dossiers de jeux. Ce choix ne dÃ©place pas les fichiers.",
         "title": "Emplacement d'installation des jeux",
         "copyPath": "Copier le chemin",
         "openFolder": "Ouvrir le dossier",
         "reset": "RÃ©initialiser",
-        "usingDefault": "Par défaut"
+        "usingDefault": "Par dÃ©faut"
       },
       "language": {
         "en": "English",
