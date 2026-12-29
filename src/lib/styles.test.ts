@@ -184,6 +184,13 @@ it('underlines the active section and keeps connected game tabs aligned', () => 
   expect(values.get(".nav-tab[aria-selected='true']::after/background")).toBe(
     'var(--header-accent)'
   );
+  expect(values.get(':root/--title-bar-height')).toBe('32px');
+  expect(values.get(':root/--main-nav-height')).toBe('70px');
+  expect(values.get('.main-nav/padding')).toBe('0 12px 6px');
+  expect(values.get('.main-nav/background')).toBe(
+    'linear-gradient(var(--header-top), var(--header-bottom))'
+  );
+  expect(values.get('.games-bar/background')).toBe('var(--surface-default)');
   expect(values.get(':root/--header-accent')).toBe('#79baff');
   expect(values.get('.light/--header-accent')).toBe('var(--blue)');
   expect(values.get('.library-grid-icon/color')).toBe('#abb3be');

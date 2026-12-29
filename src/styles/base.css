@@ -110,7 +110,7 @@
   /* Window chrome. The splash drag region sums these two, so its grab area
      matches the title bar plus the nav instead of a second guessed height. */
   --title-bar-height: 32px;
-  --main-nav-height: 64px;
+  --main-nav-height: 70px;
   --header-top: #20252c;
   --header-bottom: #191e25;
   --header-accent: #79baff;
