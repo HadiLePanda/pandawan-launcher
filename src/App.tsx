@@ -59,6 +59,7 @@ function App() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isPinsOpen, setIsPinsOpen] = useState(false);
   const [isCatalogStale, setIsCatalogStale] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [verifyTarget, setVerifyTarget] = useState<Game | null>(null);
   const [verifyResult, setVerifyResult] = useState<VerificationResult | null>(null);
   const [verifyRows, setVerifyRows] = useState<VerifyProgress[]>([]);
@@ -539,6 +540,7 @@ function App() {
   // tells an abandoned run's callbacks from the current one's.
   const closeVerify = useCallback(() => {
     verifyRunRef.current += 1;
+    setChecking(false);
     setVerifyTarget(null);
     setVerifyResult(null);
     setVerifyError(null);
@@ -552,19 +554,23 @@ function App() {
     []
   );
 
-  const handleVerifyGame = async (gameId: string) => {
-    const game = games.find((g) => g.info.id === gameId);
-    if (!game) return;
+  const handleVerifyGame = (gameId: string) => {
+    setVerifyTarget(games.find((g) => g.info.id === gameId) ?? null);
+  };
+  const confirmVerify = async () => {
+    if (!verifyTarget || checking) return;
+    const game = verifyTarget;
+    setChecking(true);
     const run = ++verifyRunRef.current;
-    setVerifyTarget(game);
-    setVerifyResult(null);
-    setVerifyError(null);
-    setVerifyRows([]);
     try {
-      const result = await gameService.verifyGame(gameId, game.info.channel, (row) => {
-        if (verifyRunRef.current !== run) return;
-        setVerifyRows((prev) => [...prev, row]);
-      });
+      const result = await gameService.verifyGame(
+        game.info.id,
+        game.installation?.channel ?? game.info.channel,
+        (row) => {
+          if (verifyRunRef.current !== run) return;
+          setVerifyRows((prev) => [...prev, row]);
+        }
+      );
       if (verifyRunRef.current !== run) return;
       setVerifyResult(result);
     } catch (err) {
@@ -841,6 +847,7 @@ function App() {
 
       <VerifyGameModal
         game={verifyTarget}
+        onConfirm={checking ? undefined : confirmVerify}
         result={verifyResult}
         error={verifyError}
         rows={verifyRows}

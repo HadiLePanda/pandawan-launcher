@@ -311,7 +311,9 @@
     "verifiedOne": "{{count}} file verified",
     "verifiedMany": "All {{count}} files verified",
     "issueOne": "{{count}} file needs attention",
-    "issueMany": "{{count}} files need attention"
+    "issueMany": "{{count}} files need attention",
+    "confirm": "Check the installed files for missing or damaged data? This can take a few minutes. No files will change.",
+    "hide": "Closing this window hides the results. The check will continue."
   },
   "tray": {
     "quitWhileGameRunning": "A game is running. Quitting will stop it. Quit anyway?",

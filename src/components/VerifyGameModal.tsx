@@ -10,12 +10,20 @@ interface VerifyGameModalProps {
   result: VerificationResult | null;
   error: string | null;
   rows: VerifyProgress[];
+  onConfirm: (() => void) | undefined;
   onClose: () => void;
 }
 
-export function VerifyGameModal({ game, result, error, rows, onClose }: VerifyGameModalProps) {
+export function VerifyGameModal({
+  game,
+  result,
+  error,
+  rows,
+  onConfirm,
+  onClose,
+}: VerifyGameModalProps) {
   const { t } = useTranslation();
-  const running = !result && !error;
+  const running = !onConfirm && !result && !error;
   // The running total is on the last row; an empty list has none to read.
   const total = rows.at(-1)?.total ?? 0;
   const dialogRef = useModalDialog<HTMLDivElement>({ open: game !== null, onClose });
@@ -36,10 +44,6 @@ export function VerifyGameModal({ game, result, error, rows, onClose }: VerifyGa
           <h3 className="verify-title" id="verify-modal-title">
             {t('verifyGameModal.title')}
           </h3>
-          {/* In the title row rather than pinned to the panel corner: the title is
-              what identifies the dialog, so the close control belongs beside it.
-              Shown while the scan runs too - closing only hides the progress, it
-              does not stop the verification. */}
           <button
             type="button"
             onClick={onClose}
@@ -51,6 +55,26 @@ export function VerifyGameModal({ game, result, error, rows, onClose }: VerifyGa
           </button>
         </div>
         <div className="modal-body verify-body">
+          <div className="flex items-center justify-between gap-3">
+            <strong>{game.info.name}</strong>
+            <span className="text-sm opacity-70">
+              {game.installation?.installed_version} ·{' '}
+              {game.installation?.channel ?? game.info.channel}
+            </span>
+          </div>
+          {onConfirm && (
+            <>
+              <p>{t('verifyGameModal.confirm')}</p>
+              <div className="flex justify-end gap-2">
+                <button className="btn" onClick={onClose}>
+                  {t('common.cancel')}
+                </button>
+                <button className="btn btn-primary" onClick={onConfirm}>
+                  {t('verifyGameModal.title')}
+                </button>
+              </div>
+            </>
+          )}
           {error && (
             <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -59,11 +83,12 @@ export function VerifyGameModal({ game, result, error, rows, onClose }: VerifyGa
           )}
 
           {running && <RunningView rows={rows} total={total} />}
+          {running && <small>{t('verifyGameModal.hide')}</small>}
 
           {result && !error && <ResultView result={result} />}
         </div>
 
-        {result && !error && (
+        {(result || error) && (
           <div className="verify-footer">
             <button onClick={onClose} className="btn">
               {t('common.close')}
@@ -142,7 +167,7 @@ function Tally({
 
 function ResultView({ result }: { result: VerificationResult }) {
   const { t } = useTranslation();
-  const valid = useCountUp(result.valid_files);
+  const valid = result.valid_files;
 
   if (result.is_valid) {
     // Both branches call t() with a literal: the coverage scanner only matches
@@ -164,7 +189,6 @@ function ResultView({ result }: { result: VerificationResult }) {
     ...result.invalid_files.map((path) => ({ path, state: 'invalid' as const })),
     ...result.missing_files.map((path) => ({ path, state: 'missing' as const })),
   ];
-  const shown = problems.slice(0, 4);
 
   return (
     <div className="stack-md">
@@ -178,19 +202,18 @@ function ResultView({ result }: { result: VerificationResult }) {
       </div>
 
       <ul className="verify-sample">
-        {shown.map(({ path, state }) => (
+        {problems.map(({ path, state }) => (
           <li key={path} className={cn('verify-row', `verify-row-${state}`)}>
             {state === 'invalid' ? (
               <FileX className="w-3.5 h-3.5 shrink-0" />
             ) : (
               <FileQuestion className="w-3.5 h-3.5 shrink-0" />
             )}
-            <span className="truncate">{path}</span>
+            <span title={path} className="truncate">
+              {path}
+            </span>
           </li>
         ))}
-        {problems.length > shown.length && (
-          <li className="verify-row-more">+{problems.length - shown.length}</li>
-        )}
       </ul>
     </div>
   );

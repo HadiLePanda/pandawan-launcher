@@ -1,3 +1,4 @@
+import { VerifyGameModal } from './VerifyGameModal';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import '@/lib/i18n';
@@ -153,4 +154,27 @@ it('labels the library and pinned games and keeps the overflow count', () => {
   expect(html).toContain('>Demo 0</span>');
   expect(html).not.toContain('Demo 7');
   expect(html).toContain('+1');
+});
+
+it('asks before showing scan progress and lists every problem afterwards', () => {
+  const props = { game: installed, rows: [], onClose: vi.fn(), error: null };
+  const html = renderToStaticMarkup(
+    <VerifyGameModal {...props} result={null} onConfirm={vi.fn()} />
+  );
+  expect(html).toContain('Cancel');
+  expect(html).not.toContain('verify-bar');
+  const done = renderToStaticMarkup(
+    <VerifyGameModal
+      {...props}
+      result={{
+        is_valid: false,
+        valid_files: 1,
+        missing_files: ['a', 'b', 'c', 'd', 'last.dll'],
+        invalid_files: [],
+      }}
+      onConfirm={undefined}
+    />
+  );
+  expect(done).toContain('last.dll');
+  expect(done).not.toContain('Cancel');
 });

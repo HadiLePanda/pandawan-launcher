@@ -851,6 +851,8 @@
 }
 
 .verify-sample {
+  max-height: 32vh;
+  overflow: auto;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -865,12 +867,6 @@
   gap: 0.5rem;
   min-width: 0;
   font-size: var(--text-xs);
-}
-
-.verify-row-more {
-  font-size: var(--text-xs);
-  color: var(--ink-subtle);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Full-bleed action bar. A bordered inset button left a visible gap on three
