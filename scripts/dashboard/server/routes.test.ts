@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { bumpVersion } from '../../lib/version.mjs';
 import { Readable } from 'node:stream';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRoutes } from './routes.mjs';
@@ -19,6 +21,7 @@ function fixture() {
   const cache = createCache();
   const routes = createRoutes({
     ...cache,
+    repoRoot: process.cwd(),
     status,
     runScript,
     cdnOrigin: 'https://example.invalid',
@@ -153,3 +156,25 @@ it('clears catalog reads even when a direct write fails', async () => {
   await cache.sendRead(res, url, read);
   expect(read).toHaveBeenCalledTimes(3);
 });
+
+it('pins a release to the named version and requires explicit confirmation', async () => {
+  const { request, runScript } = fixture();
+  const version = bumpVersion(JSON.parse(readFileSync('package.json', 'utf8')).version, 'minor');
+  const release = (tag: string, confirm: unknown) =>
+    request('POST /api/launcher/release', JSON.stringify({ level: 'minor', tag, confirm }));
+  expect((await release('v0.0.0', true)).code).toBe(409);
+  expect(runScript).not.toHaveBeenCalled();
+  await release('v' + version, 'false');
+  await release('v' + version, true);
+  expect(runScript.mock.calls.map((call) => call[1])).toEqual([[version], [version, '--confirm']]);
+});
+
+it.each(['build', 'retag'])(
+  'refuses stale %s targets before calling external tools',
+  async (verb) => {
+    const { request, runScript } = fixture();
+    const res = await request('POST /api/launcher/' + verb, '{"tag":"v0.0.0","confirm":true}');
+    expect(res.code).toBe(409);
+    expect(runScript).not.toHaveBeenCalled();
+  }
+);

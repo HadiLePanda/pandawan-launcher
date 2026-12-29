@@ -1,25 +1,3 @@
-/**
- * The launcher's own release ladder and its release verbs.
- *
- * The header answers one question - do players have the same version the repo is
- * at - as value-then-label facts rather than a row of chips to decode. A live
- * version that could not be read says so, instead of rendering as an empty bucket.
- *
- * Only a tag NEWER than the live version is waiting to publish. Older tags are
- * history and are never listed under a waiting affordance; comparing as strings
- * would name v0.1.10 newer than v0.1.9, so every "which is newer" ask goes through
- * compareVersions.
- *
- * PUBLISHING IS ONE CLICK: the primary button sends the newest waiting tag, with
- * that tag named on its face. Nothing is typed - the tag is derived, never entered.
- *
- * BUMP is the only way a version moves: it proposes what release.mjs would write
- * (the server computes it with that script's rule) and derives the tag from it.
- * Dry run is the default, and a real run still confirms by tag name.
- *
- * Global, not game-scoped: the launcher is the app itself, and nothing here acts
- * on the selection in the rail.
- */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -125,9 +103,9 @@ export default function LauncherPanel() {
     | { state: 'error'; message: string }
   >({ state: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
-  const [confirmPublish, setConfirmPublish] = useState(false);
+  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
   const [releaseLevel, setReleaseLevel] = useState<Level>('patch');
-  const [releaseDryRun, setReleaseDryRun] = useState(true);
+  const [previewedTag, setPreviewedTag] = useState<string | null>(null);
   // Whether a verb ran recently enough that its CI run may not exist yet. A verb
   // turns this on; the effect below turns it off after SETTLE_MS. State rather
   // than `Date.now() - lastActionAt < SETTLE_MS`, because reading the clock
@@ -194,7 +172,7 @@ export default function LauncherPanel() {
   const liveError = data?.publishedError ?? null;
   const repoVersion = data?.packageVersion ?? null;
   // What Publish sends: the newest tag newer than live, or nothing.
-  const nextTag = newestWaiting(data?.releases, liveVersion);
+  const nextTag = liveError ? null : newestWaiting(data?.releases, liveVersion);
   // What a bump would produce, from the server's copy of release.mjs's rule.
   const proposedVersion = repoVersion ? (data?.nextVersions?.[releaseLevel] ?? null) : null;
   const proposedTag = proposedVersion ? `v${proposedVersion}` : null;
@@ -207,46 +185,56 @@ export default function LauncherPanel() {
   const ciPassed = ciSettled && data?.ci?.conclusion === 'success';
   const canRetag = !!data?.targetTag && (!data?.ci || (ciSettled && !ciPassed));
 
-  async function doPublish() {
-    if (!nextTag) return;
+  const uploadFailed =
+    ciSettled &&
+    data?.ci?.failedJobs.length === 1 &&
+    data.ci.failedJobs[0] === 'Publish updater assets to R2';
+  const canRetry = nextTag && nextTag === data?.targetTag && (ciPassed || uploadFailed);
+
+  async function doPublish(confirm: boolean) {
+    if (!nextTag || !canRetry) return;
     if (
-      confirmPublish &&
-      !window.confirm(`Upload ${nextTag} to R2? Players will see it immediately.`)
-    ) {
+      confirm &&
+      (uploadPreview !== nextTag ||
+        !window.confirm(`Upload ${nextTag} to R2? Players will see it immediately.`))
+    )
       return;
-    }
-    await publish.start('/api/launcher/publish', { tag: nextTag, confirm: confirmPublish });
-    setSettling(true);
-    // Never left armed: a real publish is a one-off, and a box that stays ticked
-    // would make the next click upload a different tag without asking.
-    setConfirmPublish(false);
+    setUploadPreview(null);
+    const code = await publish.start('/api/launcher/publish', { tag: nextTag, confirm });
+    if (!confirm && code === 0) setUploadPreview(nextTag);
     await refresh();
   }
 
-  async function doRelease() {
-    if (!proposedTag) return;
+  async function doRelease(confirm: boolean) {
+    if (!proposedTag || (confirm && previewedTag !== proposedTag)) return;
     if (
-      !releaseDryRun &&
-      !window.confirm(`Bump to ${proposedVersion} and push ${proposedTag}? This triggers CI.`)
-    ) {
+      confirm &&
+      !window.confirm(
+        `Release ${proposedTag}? GitHub will build and publish Windows and macOS updates for players.`
+      )
+    )
       return;
-    }
-    // `confirm` is what makes it real. The server treats a payload without it as a
-    // preview, so a click that loses the flag cannot commit, tag and push.
-    await release.start('/api/launcher/release', {
+    setPreviewedTag(null);
+    const code = await release.start('/api/launcher/release', {
       level: releaseLevel,
-      confirm: !releaseDryRun,
+      tag: proposedTag,
+      confirm,
     });
-    // Only a real release pushes a tag for CI to build, so only it opens the poll
-    // window; a preview changes nothing to wait for.
-    if (!releaseDryRun) setSettling(true);
+    if (code === 0 && !confirm) setPreviewedTag(proposedTag);
+    if (confirm && code === 0) setSettling(true);
     await refresh();
   }
 
   async function doBuild() {
-    if (!selectedPlatforms) return;
-    await build.start('/api/launcher/build', { platforms: selectedPlatforms });
-    setSettling(true);
+    const tag = data?.targetTag;
+    if (
+      !tag ||
+      !selectedPlatforms ||
+      !window.confirm(`Rebuild and publish ${tag} for ${selectedPlatforms}?`)
+    )
+      return;
+    const code = await build.start('/api/launcher/build', { platforms: selectedPlatforms, tag });
+    if (code === 0) setSettling(true);
     await refresh();
   }
 
@@ -261,8 +249,8 @@ export default function LauncherPanel() {
       return;
     }
     // `confirm` is what makes it real; without it the script only previews.
-    await retag.start('/api/launcher/retag', { confirm: true });
-    setSettling(true);
+    const code = await retag.start('/api/launcher/retag', { confirm: true, tag });
+    if (code === 0) setSettling(true);
     await refresh();
   }
 
@@ -282,6 +270,8 @@ export default function LauncherPanel() {
   // yet). Idle, no interval is created at all, and a hidden tab stops the reads -
   // so the cost is bounded by the length of a build, never a standing poll.
   const ciActive = !!data?.ci && data.ci.status !== 'completed';
+  const blocked = busy || ciActive || settling || refreshing || !!liveError || !loaded;
+  const reviewed = !!proposedTag && previewedTag === proposedTag;
   const shouldPoll = ciActive || settling;
 
   // Close the settle window a verb opened. The timer is the external system this
@@ -361,7 +351,7 @@ export default function LauncherPanel() {
             onClick={() => void refresh()}
             disabled={load.state === 'loading' || refreshing || busy}
             aria-label="Re-read the launcher status, the live release and the GitHub releases"
-            title="Re-read the launcher status. Nothing here refreshes on its own."
+            title="Re-read the launcher status. Builds refresh automatically."
           >
             <RefreshCw
               aria-hidden
@@ -396,18 +386,19 @@ export default function LauncherPanel() {
         ) : null}
 
         <div className="mt-4 rounded-lg border border-edge bg-surface">
-          {/* Stage 1: bump. The level proposes the next version; the tag is
-              derived from it and named on the button. Preview only starts ticked
-              and is never unticked by the panel. */}
           <div className="flex flex-wrap items-center gap-3 px-6 py-4">
-            <StageLabel n={1} title="Bump & tag" />
+            <StageLabel n={1} title="New release" />
             {LEVELS.map((level) => (
               <Button
                 key={level}
                 size="sm"
                 variant={releaseLevel === level ? 'primary' : 'secondary'}
                 aria-pressed={releaseLevel === level}
-                onClick={() => setReleaseLevel(level)}
+                onClick={() => {
+                  setReleaseLevel(level);
+                  setPreviewedTag(null);
+                  release.reset();
+                }}
                 disabled={busy}
               >
                 {level}
@@ -420,41 +411,48 @@ export default function LauncherPanel() {
               </span>
             ) : null}
 
-            <label className="flex items-center gap-2 text-[12.5px] text-ink">
-              <input
-                type="checkbox"
-                checked={releaseDryRun}
-                disabled={busy}
-                onChange={(event) => setReleaseDryRun(event.target.checked)}
-                className="size-3.5 accent-[var(--color-accent)]"
-              />
-              Preview only
-            </label>
-
             <Button
-              variant="primary"
-              onClick={() => void doRelease()}
-              disabled={busy || !proposedTag}
-              busy={release.busy}
-              title={
-                proposedTag
-                  ? `Bump the version files to ${proposedVersion} and push ${proposedTag}`
-                  : 'The repo version could not be read.'
-              }
+              className="ml-auto"
+              variant={reviewed ? 'secondary' : 'primary'}
+              disabled={blocked || !proposedTag}
+              onClick={() => void doRelease(false)}
             >
-              {!release.busy ? <Tag aria-hidden size={14} /> : null}
-              Bump &amp; tag
-              {proposedTag ? <span className="font-mono text-[12px]">{proposedTag}</span> : null}
+              Preview {proposedTag}
             </Button>
+            {reviewed ? (
+              <Button variant="primary" disabled={blocked} onClick={() => void doRelease(true)}>
+                <Tag aria-hidden size={14} />
+                Release {proposedTag}
+              </Button>
+            ) : null}
           </div>
           <Stream stream={release} label="Release output" />
 
-          {/* Stage 2: the build CI runs off the pushed tag. Re-running is the
-              repair for a runner-side failure; a code failure is named here so
-              the reason is on screen, not re-run blindly. */}
           <div className="flex flex-wrap items-center gap-3 border-t border-edge px-6 py-4">
-            <StageLabel n={2} title="Build (CI)" />
+            <StageLabel n={2} title="Automatic build" />
             <CiStatus ci={data?.ci} tag={data?.targetTag} />
+          </div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-edge px-6 py-4">
+            <StageLabel n={3} title="Automatic publish" />
+            <span className="text-[12.5px] text-ink-muted">
+              {liveError
+                ? 'Live status unavailable'
+                : ciActive || settling
+                  ? 'Release in progress'
+                  : nextTag
+                    ? `${nextTag} is not live. Check the build before retrying.`
+                    : liveVersion
+                      ? `v${bare(liveVersion)} live`
+                      : 'No live version found'}
+            </span>
+          </div>
+        </div>
+        <details className="mt-4 rounded-lg border border-edge bg-surface">
+          <summary className="cursor-pointer px-6 py-4 text-sm font-medium text-ink">
+            Recovery and local tools
+          </summary>
+          <div className="flex flex-wrap items-center gap-3 border-t border-edge px-6 py-4">
+            <span className="text-[12.5px] text-ink">Rebuild {data?.targetTag}</span>
             <div className="ml-auto flex flex-wrap items-center gap-3">
               {/* Which platforms a dispatch should build. Both are on by
                   default: a release ships Windows and macOS. */}
@@ -484,7 +482,7 @@ export default function LauncherPanel() {
               <Button
                 variant="primary"
                 onClick={() => void doBuild()}
-                disabled={busy || !selectedPlatforms || !data?.targetTag}
+                disabled={blocked || !selectedPlatforms || !data?.targetTag}
                 busy={build.busy}
                 title={
                   data?.targetTag
@@ -493,7 +491,7 @@ export default function LauncherPanel() {
                 }
               >
                 {!build.busy ? <Hammer aria-hidden size={14} /> : null}
-                Build
+                Rebuild and publish
               </Button>
               {/* Move the version's tag onto the current commit and rebuild it
                   without a bump: the recovery when the tag's own commit is what
@@ -501,7 +499,7 @@ export default function LauncherPanel() {
               {canRetag ? (
                 <Button
                   onClick={() => void doRetag()}
-                  disabled={busy}
+                  disabled={blocked}
                   busy={retag.busy}
                   title={`Move ${data?.targetTag} onto the current commit and rebuild it, keeping the version`}
                 >
@@ -530,49 +528,19 @@ export default function LauncherPanel() {
           </div>
           <Stream stream={buildLocal} label="Local build output" />
 
-          {/* Stage 3: publish the built release to R2. Only a tag CI has built and
-              released is waiting, so with nothing built the button names why. */}
-          <div className="flex flex-wrap items-center gap-3 border-t border-edge px-6 py-4">
-            <StageLabel n={3} title="Publish" />
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={() => void doPublish()}
-              disabled={busy || !nextTag}
-              busy={publish.busy}
-              title={
-                nextTag ? `Publish ${nextTag}` : 'No built release is newer than the live version.'
-              }
-            >
-              {!publish.busy ? <Rocket aria-hidden size={14} /> : null}
-              Publish
-              {nextTag ? <span className="font-mono text-[12px]">{nextTag}</span> : null}
-            </Button>
-
-            {!nextTag && !busy ? (
-              // Said plainly rather than silently falling back to a disabled
-              // button: with nothing waiting, the reason is not the button.
-              <span className="text-[12.5px] text-ink-subtle">nothing waiting</span>
-            ) : null}
-
-            <label className="flex items-center gap-2 text-[12.5px] text-ink">
-              <input
-                type="checkbox"
-                checked={confirmPublish}
-                disabled={busy}
-                onChange={(event) => setConfirmPublish(event.target.checked)}
-                className="size-3.5 accent-[var(--color-accent)]"
-              />
-              Upload for real
-            </label>
-          </div>
-
-          {/* The one line on this page that stops a mistake: a real upload has no
-              other warning except a checkbox and a native confirm. */}
-          {confirmPublish ? (
-            <p className="m-0 border-t border-edge px-6 py-2 text-[12px] text-warn">
-              Writes to the bucket &mdash; players on an older version get this immediately.
-            </p>
+          {canRetry ? (
+            <div className="flex flex-wrap items-center gap-3 border-t border-edge px-6 py-4">
+              <span className="text-[12.5px] text-ink">Retry upload</span>
+              <Button disabled={blocked} onClick={() => void doPublish(false)}>
+                Preview upload {nextTag}
+              </Button>
+              {uploadPreview === nextTag ? (
+                <Button variant="primary" disabled={blocked} onClick={() => void doPublish(true)}>
+                  <Rocket aria-hidden size={14} />
+                  Upload {nextTag}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
           <Stream stream={publish} label="Launcher publish output" />
 
@@ -589,7 +557,7 @@ export default function LauncherPanel() {
             </Button>
           </div>
           <Stream stream={keys} label="Signing key check output" />
-        </div>
+        </details>
       </div>
     </div>
   );

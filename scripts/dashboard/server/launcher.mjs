@@ -209,12 +209,13 @@ export function launcherRoutes({
       const argv = ['--tag', tag];
       // --dry-run changes nothing in the bucket, so it is the default and a real
       // upload has to be asked for explicitly.
-      if (payload.confirm) argv.push('--confirm');
+      if (payload.confirm === true) argv.push('--confirm');
 
       runScript('publish-launcher.mjs', argv, res, {
         invalidate: ['/api/inventory', '/api/website'],
         onExit: (code) => {
-          if (code === 0 && payload.confirm) publication.lastLauncherPublishAt = Date.now();
+          if (code === 0 && payload.confirm === true)
+            publication.lastLauncherPublishAt = Date.now();
         },
       });
     },
@@ -228,12 +229,18 @@ export function launcherRoutes({
     'POST /api/launcher/release': async (req, res, url) => {
       const payload = await readJson(req, res);
       if (payload === JSON_REFUSED) return;
-      const level = ['patch', 'minor', 'major'].includes(payload.level) ? payload.level : 'patch';
-      const argv = [level];
-      // A dry run is the default, as for every other publish verb here. A real
-      // release commits, tags and pushes, so it has to be asked for by name rather
-      // than arrive as the absence of a flag.
-      if (payload.confirm) argv.push('--confirm');
+      if (!['patch', 'minor', 'major'].includes(payload.level)) {
+        res.writeHead(400).end('Choose patch, minor or major.');
+        return;
+      }
+      const current = await targetReleaseTag();
+      const version = current && bumpVersion(current.slice(1), payload.level);
+      if (!version || payload.tag !== 'v' + version) {
+        res.writeHead(409).end('Release target changed. Refresh and preview again.');
+        return;
+      }
+      const argv = [version];
+      if (payload.confirm === true) argv.push('--confirm');
 
       runScript('release.mjs', argv, res, { invalidate: ['/api/inventory'] });
     },
@@ -259,6 +266,10 @@ export function launcherRoutes({
         res.writeHead(400).end('the repo version could not be read, so there is no tag to build');
         return;
       }
+      if (payload.tag !== tag) {
+        res.writeHead(409).end('Build target changed. Refresh and try again.');
+        return;
+      }
       if (!(await remoteTagExists(tag))) {
         res.writeHead(409).end(`tag ${tag} is not on the remote. Push it, then build.`);
         return;
@@ -272,8 +283,12 @@ export function launcherRoutes({
     'POST /api/launcher/retag': async (req, res, url) => {
       const payload = await readJson(req, res);
       if (payload === JSON_REFUSED) return;
+      if (!payload.tag || payload.tag !== (await targetReleaseTag())) {
+        res.writeHead(409).end('Tag changed. Refresh and try again.');
+        return;
+      }
       const argv = [];
-      if (payload.confirm) argv.push('--confirm');
+      if (payload.confirm === true) argv.push('--confirm');
       runScript('retag.mjs', argv, res, { invalidate: ['/api/inventory'] });
     },
     'POST /api/launcher/build-local': async (req, res, url) => {
