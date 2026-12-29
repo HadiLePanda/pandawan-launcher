@@ -127,8 +127,8 @@ export function GamesBar({
       <button
         type="button"
         className="games-bar-add"
-        aria-label={t('gamesBar.managePins')}
-        title={t('gamesBar.managePins')}
+        aria-label={t('gamesBar.addGame')}
+        title={t('gamesBar.addGame')}
         onClick={onOpenPins}
       >
         <Plus size={21} aria-hidden="true" />

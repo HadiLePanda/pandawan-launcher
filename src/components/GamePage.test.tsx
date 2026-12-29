@@ -158,6 +158,7 @@ it('labels the library and pinned games and keeps the overflow count', () => {
   expect(html).toContain('>All Games</span>');
   expect(html).toContain('>Demo 0</span>');
   expect(html).not.toContain('Demo 7');
+  expect(html).toContain('aria-label="Add game" title="Add game"');
   expect(html).toContain('+1');
 });
 
