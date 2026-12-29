@@ -279,12 +279,6 @@
 .catalog-column > p {
   margin-bottom: 1.5rem;
 }
-.page .news-card:first-child .news-thumb {
-  width: 32%;
-}
-.page .news-card:first-child .news-title {
-  font-size: 1.5rem;
-}
 .news-meta time {
   margin-left: auto;
 }
@@ -312,9 +306,11 @@
   border-radius: 0.5rem;
   overflow: hidden;
   flex-shrink: 0;
-  background: var(--surface-light);
 }
 
+.news-thumb img[hidden] {
+  display: none;
+}
 .news-body {
   min-width: 0;
   overflow-wrap: anywhere;

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { formatNewsDate } from '@/lib/utils';
 import { EmptyState } from '@components/EmptyState';
 
-import { NEWS_PLACEHOLDER, handleImageError, resolveNewsImage } from '@/lib/cdn';
+import { NEWS_PLACEHOLDER, resolveNewsImage } from '@/lib/cdn';
 import type { Game, NewsItem } from '@/types';
 
 interface NewsProps {
@@ -41,17 +41,6 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
             className="news-card"
             onClick={() => onSelectArticle(item)}
           >
-            {image !== NEWS_PLACEHOLDER && (
-              <span className="news-thumb">
-                <img
-                  decoding="async"
-                  loading="lazy"
-                  src={image}
-                  alt=""
-                  onError={handleImageError}
-                />
-              </span>
-            )}
             <span className="news-body">
               <span className="news-meta caption">
                 {game?.name && <strong>{game.name}</strong>}
@@ -60,6 +49,20 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
               </span>
               <span className="news-title">{item.title}</span>
               {item.excerpt && <span className="news-excerpt">{item.excerpt}</span>}
+            </span>
+            <span className="news-thumb" aria-hidden="true">
+              {image !== NEWS_PLACEHOLDER && (
+                <img
+                  key={image}
+                  decoding="async"
+                  loading="lazy"
+                  src={image}
+                  alt=""
+                  onError={(event) => {
+                    event.currentTarget.hidden = true;
+                  }}
+                />
+              )}
             </span>
           </button>
         );

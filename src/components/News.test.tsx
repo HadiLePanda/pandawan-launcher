@@ -26,3 +26,18 @@ it('shows repeated summaries once and labels the return destination', () => {
   expect(html).toContain('Demo');
   expect(html).not.toContain('<img');
 });
+
+it('reserves the same trailing artwork column for illustrated and text news', () => {
+  const html = renderToStaticMarkup(
+    <NewsList
+      news={[{ ...item, id: 'cover', imageUrl: 'https://example.com/promo.jpg' }, item]}
+      games={[]}
+      onSelectArticle={vi.fn()}
+    />
+  );
+  const rows = html.split('<button').slice(1);
+  expect(rows).toHaveLength(2);
+  for (const row of rows) expect(row).toMatch(/class="news-body".*class="news-thumb"/);
+  expect(rows[0]).toContain('<img');
+  expect(rows[1]).not.toContain('<img');
+});
