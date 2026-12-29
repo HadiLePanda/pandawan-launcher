@@ -63,6 +63,13 @@ function render(game: Game, news: NewsItem[] = []) {
 }
 
 describe('game page', () => {
+  it('frames the artwork and controls separately from the screenshot strip', () => {
+    const html = render({ ...installed, info: { ...installed.info, screenshots: ['shot.png'] } });
+    expect(html).toContain('class="game-detail-panel"><div class="game-detail-banner"');
+    expect(html).toContain('class="game-detail-action-panel"');
+    expect(html).toContain('</div></div><section class="game-detail-shots"');
+  });
+
   it('keeps game news accessible without repeating the banner', () => {
     const item = {
       id: '1',

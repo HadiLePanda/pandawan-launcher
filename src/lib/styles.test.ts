@@ -208,6 +208,18 @@ it('underlines the active section and keeps detached game tabs aligned', () => {
     expect(values.get(selector + '/width')).toBe('var(--library-width)');
 });
 
+it('keeps the game frame detached in both themes', () => {
+  const frame = new Map<string, string>();
+  parseStylesheet().walkRules('.game-detail-panel', (rule) => {
+    rule.walkDecls((decl) => {
+      frame.set(decl.prop, decl.value);
+    });
+  });
+  expect(frame.get('padding')).toBe('var(--space-4) var(--space-4) 0');
+  expect(frame.get('background')).toContain('var(--surface-default)');
+  expect(frame.get('flex-shrink')).toBe('0');
+});
+
 it('keeps white Play text readable on both green backgrounds', () => {
   const css = postcss.parse(readFileSync(path.join(stylesDir, 'game-detail.css'), 'utf8'));
   const backgrounds: string[] = [];

@@ -301,182 +301,188 @@ export function GamePage({
     <div className="game-detail-layout">
       <div className="game-detail">
         <div className="game-detail-main">
-          <div className="game-detail-banner">
-            {game.info.bannerUrl ? (
-              <img src={game.info.bannerUrl} alt="" className="game-detail-banner-image" />
-            ) : (
-              <div className="game-detail-banner-fallback" />
-            )}
-            <div className="game-detail-banner-scrim" />
-            <div className="game-detail-banner-content">
-              <h1 className="game-detail-title">{game.info.name}</h1>
-              <div className="game-detail-version">
-                {canChoose ? (
-                  <button
-                    type="button"
-                    disabled={checking || isDownloading}
-                    ref={channelTriggerRef}
-                    onClick={() => setIsChannelOpen((open) => !open)}
-                    className="game-channel-badge"
-                    aria-label={`${t('gamePage.channelMenu.title')} ${channelName}`}
-                    aria-haspopup="menu"
-                    aria-expanded={isChannelOpen}
-                  >
-                    {channelName}
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </button>
-                ) : (
-                  <span title={t('gamePage.onlyChannel')} className="game-channel-badge">
-                    {channelName}
+          <div className="game-detail-panel">
+            <div className="game-detail-banner">
+              {game.info.bannerUrl ? (
+                <img src={game.info.bannerUrl} alt="" className="game-detail-banner-image" />
+              ) : (
+                <div className="game-detail-banner-fallback" />
+              )}
+              <div className="game-detail-banner-scrim" />
+              <div className="game-detail-banner-content">
+                <h1 className="game-detail-title">{game.info.name}</h1>
+                <div className="game-detail-version">
+                  {canChoose ? (
+                    <button
+                      type="button"
+                      disabled={checking || isDownloading}
+                      ref={channelTriggerRef}
+                      onClick={() => setIsChannelOpen((open) => !open)}
+                      className="game-channel-badge"
+                      aria-label={`${t('gamePage.channelMenu.title')} ${channelName}`}
+                      aria-haspopup="menu"
+                      aria-expanded={isChannelOpen}
+                    >
+                      {channelName}
+                      <ChevronDown size={14} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <span title={t('gamePage.onlyChannel')} className="game-channel-badge">
+                      {channelName}
+                    </span>
+                  )}
+                  {canChoose && isChannelOpen && (
+                    <ChannelPicker
+                      gameId={game.info.id}
+                      currentChannel={channel}
+                      catalogChannel={catalogChannel}
+                      availableChannels={channels}
+                      triggerRef={channelTriggerRef}
+                      onChoose={onChannelChange}
+                      onClose={() => setIsChannelOpen(false)}
+                    />
+                  )}
+                  <span className="selectable">
+                    {game.installation && game.installation.channel !== channel
+                      ? t('gamePage.installedBuild', { build: buildLabel })
+                      : channel !== game.info.channel && !game.installation
+                        ? ''
+                        : buildLabel}
                   </span>
-                )}
-                {canChoose && isChannelOpen && (
-                  <ChannelPicker
-                    gameId={game.info.id}
-                    currentChannel={channel}
-                    catalogChannel={catalogChannel}
-                    availableChannels={channels}
-                    triggerRef={channelTriggerRef}
-                    onChoose={onChannelChange}
-                    onClose={() => setIsChannelOpen(false)}
-                  />
-                )}
-                <span className="selectable">
-                  {game.installation && game.installation.channel !== channel
-                    ? t('gamePage.installedBuild', { build: buildLabel })
-                    : channel !== game.info.channel && !game.installation
-                      ? ''
-                      : buildLabel}
-                </span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="game-detail-action-panel">
-            <div className="game-detail-actions-left">
-              {/* The fill is the button's own background, sized to the transfer,
+            <div className="game-detail-action-panel">
+              <div className="game-detail-actions-left">
+                {/* The fill is the button's own background, sized to the transfer,
                   so the progress needs no row of its own and the left column
                   gains no height while a download runs. Both labels sit in the
                   button and CSS shows one of them, so the width it takes is the
                   wider label's and hovering cannot move the row. */}
-              <button
-                type="button"
-                onClick={handlePrimaryClick}
-                disabled={
-                  checking || unavailable || (isDownloading && !onCancel) || (isRunning && !onClose)
-                }
-                aria-label={isDownloading && onCancel ? t('downloads.cancel') : undefined}
-                title={unavailableTitle()}
-                className={cn(
-                  'game-detail-play-btn',
-                  primaryColorClass(),
-                  isDownloading && 'transferring'
-                )}
-                style={isDownloading ? { backgroundSize: `${downloadPct}% 100%` } : undefined}
-              >
-                {isDownloading ? (
-                  <>
-                    <span className="game-detail-play-state">
-                      <Download className="w-5 h-5" />
-                      <span>
-                        {primaryLabel()} {downloadPct}%
+                <button
+                  type="button"
+                  onClick={handlePrimaryClick}
+                  disabled={
+                    checking ||
+                    unavailable ||
+                    (isDownloading && !onCancel) ||
+                    (isRunning && !onClose)
+                  }
+                  aria-label={isDownloading && onCancel ? t('downloads.cancel') : undefined}
+                  title={unavailableTitle()}
+                  className={cn(
+                    'game-detail-play-btn',
+                    primaryColorClass(),
+                    isDownloading && 'transferring'
+                  )}
+                  style={isDownloading ? { backgroundSize: `${downloadPct}% 100%` } : undefined}
+                >
+                  {isDownloading ? (
+                    <>
+                      <span className="game-detail-play-state">
+                        <Download className="w-5 h-5" />
+                        <span>
+                          {primaryLabel()} {downloadPct}%
+                        </span>
                       </span>
-                    </span>
-                    <span className="game-detail-play-cancel">
+                      <span className="game-detail-play-cancel">
+                        <X className="w-5 h-5" />
+                        <span>{t('downloads.cancel')}</span>
+                      </span>
+                    </>
+                  ) : isRunning ? (
+                    <>
                       <X className="w-5 h-5" />
-                      <span>{t('downloads.cancel')}</span>
+                      <span>{primaryLabel()}</span>
+                    </>
+                  ) : checking || (isInstalled && hasUpdate) ? (
+                    <>
+                      <RefreshCw className="w-5 h-5" />
+                      <span>{primaryLabel()}</span>
+                    </>
+                  ) : isInstalled ? (
+                    <>
+                      <Play className="w-5 h-5 fill-current" />
+                      <span>{primaryLabel()}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-5 h-5" />
+                      <span>{primaryLabel()}</span>
+                    </>
+                  )}
+                </button>
+
+                <GameContextMenu
+                  game={game}
+                  anchor={menuAnchor}
+                  triggerRef={menuTriggerRef}
+                  onClose={() => setMenuAnchor(null)}
+                  onAction={handleMenuAction}
+                />
+              </div>
+
+              <div className="game-detail-meta">
+                <div className="game-detail-meta-facts">
+                  {showSize && (
+                    <span className="game-detail-chip" title={t('gamePage.size')}>
+                      <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
+                      {formatBytes(game.info.sizeBytes)}
                     </span>
-                  </>
-                ) : isRunning ? (
-                  <>
-                    <X className="w-5 h-5" />
-                    <span>{primaryLabel()}</span>
-                  </>
-                ) : checking || (isInstalled && hasUpdate) ? (
-                  <>
-                    <RefreshCw className="w-5 h-5" />
-                    <span>{primaryLabel()}</span>
-                  </>
-                ) : isInstalled ? (
-                  <>
-                    <Play className="w-5 h-5 fill-current" />
-                    <span>{primaryLabel()}</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-5 h-5" />
-                    <span>{primaryLabel()}</span>
-                  </>
-                )}
-              </button>
-
-              <GameContextMenu
-                game={game}
-                anchor={menuAnchor}
-                triggerRef={menuTriggerRef}
-                onClose={() => setMenuAnchor(null)}
-                onAction={handleMenuAction}
-              />
-            </div>
-
-            <div className="game-detail-meta">
-              <div className="game-detail-meta-facts">
-                {showSize && (
-                  <span className="game-detail-chip" title={t('gamePage.size')}>
-                    <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
-                    {formatBytes(game.info.sizeBytes)}
-                  </span>
-                )}
-                {game.installation && game.status !== 'not_installed' && (
-                  <>
-                    <div className="game-detail-stat">
-                      <span className="game-detail-stat-label">{t('gamePage.playtimeLabel')}</span>
-                      <span className="game-detail-stat-value">
-                        {formatPlaytime(game.installation.total_playtime_seconds)}
-                      </span>
-                    </div>
-                    <div className="game-detail-stat">
-                      <span className="game-detail-stat-label">
-                        {t('gamePage.lastPlayedLabel')}
-                      </span>
-                      <span className="game-detail-stat-value">
-                        {game.installation.last_played
-                          ? getTimeAgo(game.installation.last_played)
-                          : t('gamePage.neverPlayed')}
-                      </span>
-                    </div>
-                  </>
-                )}
+                  )}
+                  {game.installation && game.status !== 'not_installed' && (
+                    <>
+                      <div className="game-detail-stat">
+                        <span className="game-detail-stat-label">
+                          {t('gamePage.playtimeLabel')}
+                        </span>
+                        <span className="game-detail-stat-value">
+                          {formatPlaytime(game.installation.total_playtime_seconds)}
+                        </span>
+                      </div>
+                      <div className="game-detail-stat">
+                        <span className="game-detail-stat-label">
+                          {t('gamePage.lastPlayedLabel')}
+                        </span>
+                        <span className="game-detail-stat-value">
+                          {game.installation.last_played
+                            ? getTimeAgo(game.installation.last_played)
+                            : t('gamePage.neverPlayed')}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="game-detail-panel-tools">
+                <button
+                  type="button"
+                  ref={menuTriggerRef}
+                  onClick={() => {
+                    const rect = menuTriggerRef.current?.getBoundingClientRect();
+                    if (rect) {
+                      // The menu positions its own left edge, so passing rect.left keeps
+                      // it flush beneath the icon instead of drifting toward the
+                      // centre of the window.
+                      const next = { x: rect.left, y: rect.bottom + 6 };
+                      // Toggle: clicking the button that opened the menu closes it
+                      // again. Re-measuring first means the same click closes rather
+                      // than re-anchoring the menu where it already is.
+                      setMenuAnchor((current) => (current ? null : next));
+                    }
+                  }}
+                  className="game-detail-menu-btn"
+                  title={t('gamePage.moreOptions')}
+                  aria-label={t('gamePage.moreOptions')}
+                  aria-haspopup="menu"
+                  aria-expanded={menuAnchor !== null}
+                >
+                  <MoreHorizontal className="w-5 h-5" />
+                </button>
               </div>
             </div>
-            <div className="game-detail-panel-tools">
-              <button
-                type="button"
-                ref={menuTriggerRef}
-                onClick={() => {
-                  const rect = menuTriggerRef.current?.getBoundingClientRect();
-                  if (rect) {
-                    // The menu positions its own left edge, so passing rect.left keeps
-                    // it flush beneath the icon instead of drifting toward the
-                    // centre of the window.
-                    const next = { x: rect.left, y: rect.bottom + 6 };
-                    // Toggle: clicking the button that opened the menu closes it
-                    // again. Re-measuring first means the same click closes rather
-                    // than re-anchoring the menu where it already is.
-                    setMenuAnchor((current) => (current ? null : next));
-                  }
-                }}
-                className="game-detail-menu-btn"
-                title={t('gamePage.moreOptions')}
-                aria-label={t('gamePage.moreOptions')}
-                aria-haspopup="menu"
-                aria-expanded={menuAnchor !== null}
-              >
-                <MoreHorizontal className="w-5 h-5" />
-              </button>
-            </div>
           </div>
-
           {game.info.screenshots.length > 0 && (
             <section className="game-detail-shots">
               <h2 className="game-detail-shots-label">{t('gamePage.screenshots')}</h2>
