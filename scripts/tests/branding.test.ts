@@ -34,3 +34,13 @@ it('renders every saved panda choice as a distinct small icon', async () => {
   );
   expect(new Set(avatars).size).toBe(AVATAR_IDS.length);
 });
+
+it('keeps the mint avatar and both mascot images in sync with the source', async () => {
+  const face = readFileSync('src-tauri/icons/logo-pandawan-panda.svg');
+  expect(readFileSync('public/avatars/panda-mint.svg').equals(face)).toBe(true);
+  const pixels = async (input: string | Buffer) => sharp(input).raw().toBuffer();
+  const expected = await pixels(face);
+  for (const path of ['public/avatars/panda-mascot.png', 'public/logo-panda.png']) {
+    expect((await pixels(path)).equals(expected)).toBe(true);
+  }
+});

@@ -129,19 +129,17 @@ async function main() {
   fs.copyFileSync(pandaPng, path.join(ROOT, 'public', 'logo-panda.png'));
 
   const face = fs.readFileSync(pandaSvg, 'utf8');
-  const wink =
-    '<path d="M62 56Q67 49 72 56" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>';
-  const happy =
-    wink +
-    '<path d="M28 56Q33 49 38 56" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>';
-  const star =
-    '<path id="star" d="M33 48L35 53L40 55L35 57L33 62L31 57L26 55L31 53Z"/><use href="#star" x="34"/>';
+  const lids = (height) =>
+    `<path d="M28 58Q33 ${height} 38 58M62 58Q67 ${height} 72 58" fill="none" stroke="#fcf8ef" stroke-width="2.7" stroke-linecap="round"/>`;
   const faces = {
     panda: ['#bbc7db'],
     'panda-mint': ['#59edb5'],
-    'panda-blue': ['#69afff', '<circle cx="33" cy="54" r="4"/>' + wink],
-    'panda-coral': ['#ff897b', happy],
-    'panda-gold': ['#ffcc54', star],
+    'panda-blue': ['#8db9ec', lids(64)],
+    'panda-coral': ['#f6a596', lids(51)],
+    'panda-gold': [
+      '#f4cb7c',
+      '<ellipse cx="35" cy="58" rx="5.6" ry="7"/><circle cx="37" cy="55" r="2.1" fill="white"/><path d="M62 58Q67 52 72 58" fill="none" stroke="#fcf8ef" stroke-width="2.7" stroke-linecap="round"/>',
+    ],
   };
   for (const [id, [color, eyes]] of Object.entries(faces)) {
     let svg = face.replace('#59edb5', color);

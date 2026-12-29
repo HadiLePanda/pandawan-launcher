@@ -1,11 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" fill="#101218">
-  <circle id="backdrop" cx="50" cy="50" r="50" fill="#ffcc54"/>
-  <circle cx="25" cy="33" r="16"/>
-  <circle cx="75" cy="33" r="16"/>
-  <path fill="#fffbf5" d="M50 25C72 25 89 44 89 63C89 82 70 89 50 89S11 82 11 63C11 44 28 25 50 25Z"/>
-  <path id="patch" d="M26 45Q28 42 31 44L40 50Q43 52 40 57C36 64 24 70 20 64Q16 57 26 45Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" fill="#282729">
+  <circle id="backdrop" cx="50" cy="50" r="50" fill="#f4cb7c"/>
+  <g id="ear">
+    <circle cx="23" cy="29" r="14"/>
+    <circle cx="24" cy="30" r="8" fill="#19181a"/>
+  </g>
+  <use href="#ear" x="54"/>
+  <path fill="#fcf8ef" d="M50 21C72 21 91 42 91 63C91 81 75 89 50 89S9 81 9 63C9 42 28 21 50 21Z"/>
+  <ellipse id="patch" cx="31" cy="58" rx="11" ry="15" transform="rotate(37 31 58)" fill="#454143"/>
   <use href="#patch" transform="translate(100 0) scale(-1 1)"/>
-  <g id="eyes" fill="#fff"><path id="star" d="M33 48L35 53L40 55L35 57L33 62L31 57L26 55L31 53Z"/><use href="#star" x="34"/></g>
-  <path d="M46 61C46 58 54 58 54 61Q50 68 46 61Z"/>
-  <path id="smile" d="M41 66Q45 71 50 67Q55 71 59 66" fill="none" stroke="#101218" stroke-width="2.4" stroke-linecap="round"/>
+  <g id="eyes" fill="#19181a"><ellipse cx="35" cy="58" rx="5.6" ry="7"/><circle cx="37" cy="55" r="2.1" fill="white"/><path d="M62 58Q67 52 72 58" fill="none" stroke="#fcf8ef" stroke-width="2.7" stroke-linecap="round"/></g>
+  <path fill="#19181a" d="M45 66C45 62 55 62 55 66C55 71 45 71 45 66Z"/>
 </svg>
