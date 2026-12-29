@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import * as http from 'http';
 
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -29,6 +29,8 @@ const CATALOG = {
   schemaVersion: '1.0.0',
   lastUpdated: '2026-01-01T00:00:00Z',
   games: [
+    { id: 'internal', channel: 'stable', developmentOnly: true },
+    { id: 'pandawan-test-game', channel: 'stable' },
     {
       id: 'fixture-game',
       channel: 'alpha',
@@ -77,6 +79,7 @@ const WINDOWS_ONLY_LATEST = { windows: { version: '2.0.0', build: 7 } };
 
 const FILES: Record<string, unknown> = {
   '/launcher/catalog.json': CATALOG,
+  '/launcher/news.json': { items: [{ id: 'update', title: 'Update' }] },
   '/games/fixture-game/alpha/latest.json': LATEST,
   '/games/fixture-game/alpha/0.1.0-alpha.1/manifest.json': MANIFEST,
   // Channels published before the per-platform pointer existed keep a single flat
@@ -101,13 +104,14 @@ const FILES: Record<string, unknown> = {
  * backend error branch, without depending on a checked-in fixture tree that
  * would rot independently of the code.
  */
-function serveCdn(): Promise<{ server: http.Server; origin: string }> {
+function serveCdn(requests: string[]): Promise<{ server: http.Server; origin: string }> {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req: http.IncomingMessage, res: http.ServerResponse) => {
       // An empty path has no first segment, and the 404 below covers it.
       const route = (req.url ?? '').split('?')[0] ?? '';
       // A signed document is fetched together with its signature, under the
       // document's own URL plus `.sig`; the fixture serves both from one route.
+      requests.push(route);
       const body = FILES[route] ?? FILES[route.replace(/\.sig$/, '')];
       res.setHeader('Access-Control-Allow-Origin', '*');
       if (body === undefined) {
@@ -131,11 +135,12 @@ function serveCdn(): Promise<{ server: http.Server; origin: string }> {
 }
 
 describe('catalog integration over HTTP', () => {
+  const requests: string[] = [];
   let server: http.Server;
   let origin: string;
 
   beforeAll(async () => {
-    const started = await serveCdn();
+    const started = await serveCdn(requests);
     server = started.server;
     origin = started.origin;
     vi.stubEnv('VITE_CDN_ORIGIN', origin);
@@ -143,7 +148,28 @@ describe('catalog integration over HTTP', () => {
   }, 10000);
 
   afterAll(() => {
+    vi.unstubAllEnvs();
     server?.close();
+  });
+
+  afterEach(() => {
+    requests.length = 0;
+    vi.unstubAllGlobals();
+  });
+
+  it('starts in production without requesting internal games', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Windows NT 10.0' });
+    const { loadCatalog } = await import('./catalog-service');
+    const { loadNews } = await import('./news-service');
+    const [library, news] = await Promise.all([loadCatalog(), loadNews()]);
+    expect(library.games.map((game) => game.id)).toEqual(['fixture-game']);
+    expect(news.map((item) => item.id)).toEqual(['update']);
+    expect(requests.filter((path) => path.startsWith('/games/')).sort()).toEqual([
+      '/games/fixture-game/alpha/0.1.0-alpha.1/manifest.json',
+      '/games/fixture-game/alpha/0.1.0-alpha.1/manifest.json.sig',
+      '/games/fixture-game/alpha/latest.json',
+      '/games/fixture-game/alpha/latest.json.sig',
+    ]);
   });
 
   it('loads the remote catalog and resolves a versioned channel manifest', async () => {
@@ -170,8 +196,6 @@ describe('catalog integration over HTTP', () => {
     expect(game?.isAvailableOnThisPlatform).toBe(true);
     // Size is the platform build's, not the manifest total.
     expect(game?.sizeBytes).toBe(1024);
-
-    vi.unstubAllGlobals();
   });
 
   it('falls back to the channel-root manifest when latest.json is absent', async () => {
