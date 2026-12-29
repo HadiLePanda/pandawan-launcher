@@ -1325,6 +1325,55 @@ mod tests {
     // Helper Functions for Tests
     // =========================================================================
 
+    #[tokio::test]
+    async fn failed_first_install_preserves_user_files_and_can_be_retried() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let root = data.join("test-game");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("save"), "keep").unwrap();
+        let blocker = data.join("installations/test-game.json.tmp");
+        fs::create_dir_all(&blocker).unwrap();
+
+        let mut manifest = create_test_manifest();
+        manifest.files.truncate(1);
+        manifest.files[0].hash = format!("{:x}", Sha256::digest(b"game"));
+        manifest.files[0].size = 4;
+        let mut server = mockito::Server::new_async().await;
+        let download = server
+            .mock("GET", "/game.exe")
+            .with_body("game")
+            .expect(2)
+            .create_async()
+            .await;
+        let manager = PatchManager::new(1, None).unwrap();
+        let install = || {
+            manager.patch_game(
+                manifest.clone(),
+                root.clone(),
+                data,
+                server.url(),
+                Channel::new(|_| Ok(())),
+            )
+        };
+
+        assert!(install().await.is_err());
+        assert!(!root.join("game.exe").exists());
+        assert!(!data.join("pending-updates/test-game.json").exists());
+        assert!(load_installation(data, "test-game").unwrap().is_none());
+        assert_eq!(fs::read(root.join("save")).unwrap(), b"keep");
+
+        fs::remove_dir(blocker).unwrap();
+        let installed = install().await.unwrap();
+        assert_eq!(
+            load_installation(data, "test-game").unwrap(),
+            Some(installed)
+        );
+        assert_eq!(fs::read(root.join("game.exe")).unwrap(), b"game");
+        assert_eq!(fs::read(root.join("save")).unwrap(), b"keep");
+        download.assert_async().await;
+    }
+
     #[test]
     fn failed_swap_restores_files_without_rewriting_an_unchanged_record() {
         let temp = tempfile::tempdir().unwrap();
