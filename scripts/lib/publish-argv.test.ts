@@ -35,7 +35,14 @@ describe('buildPublishArgv', () => {
     // The publisher names what it needs; an empty --input-dir only hides which
     // field the form left blank.
     const { argv } = buildPublishArgv({ gameId: 'g', inputDir: '  ', platforms: {} });
-    expect(argv).toEqual(['--game-id=g']);
+    expect(argv).toEqual(['--game-id=g', '--dry-run']);
+  });
+
+  it('only publishes for an explicit boolean false', () => {
+    for (const dryRun of [undefined, null, 0, 'false', true]) {
+      expect(buildPublishArgv({ dryRun }).argv).toContain('--dry-run');
+    }
+    expect(buildPublishArgv({ ...full, dryRun: false }).argv).not.toContain('--dry-run');
   });
 
   it('refuses a value that would be read as a flag', () => {
@@ -59,15 +66,10 @@ describe('buildPublishArgv', () => {
   it('keeps a value that merely starts with a dash', () => {
     // Only `--` is a flag to the parser, so a single dash is ordinary content.
     const { argv } = buildPublishArgv({ version: '-beta' });
-    expect(argv).toEqual(['--version=-beta']);
-  });
-
-  it('omits --dry-run unless it was asked for', () => {
-    const { argv } = buildPublishArgv({ gameId: 'g', dryRun: false });
-    expect(argv).not.toContain('--dry-run');
+    expect(argv).toEqual(['--version=-beta', '--dry-run']);
   });
 
   it('takes a payload that is not an object', () => {
-    expect(buildPublishArgv(undefined)).toEqual({ argv: [] });
+    expect(buildPublishArgv(undefined)).toEqual({ argv: ['--dry-run'] });
   });
 });

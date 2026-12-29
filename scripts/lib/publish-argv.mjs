@@ -38,7 +38,7 @@ export function buildPublishArgv(payload) {
     }
   }
 
-  if (payload?.dryRun) argv.push('--dry-run');
+  if (payload?.dryRun !== false) argv.push('--dry-run');
 
   return { argv };
 }
