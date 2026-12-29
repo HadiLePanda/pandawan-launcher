@@ -3,8 +3,10 @@
     "emptyDescription": "Essaie un autre terme de recherche",
     "emptyTitle": "Aucun jeu trouvé",
     "searchPlaceholder": "Rechercher des jeux…",
-    "subtitle": "Affiche ou masque les jeux dans la barre de jeux en les épinglant",
-    "title": "Jeux épinglés"
+    "subtitle": "Choisis les raccourcis de la barre de jeux.",
+    "title": "Jeux épinglés",
+    "pinned": "Épinglé",
+    "pin": "Épingler"
   },
   "app": {
     "confirmUninstall": "Veux-tu vraiment désinstaller ce jeu ?"

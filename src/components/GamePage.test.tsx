@@ -1,3 +1,4 @@
+import { PinManagerModal } from './PinManagerModal';
 import { GameDetailsModal } from './GamePage';
 import { StorePlaceholder } from './StorePlaceholder';
 import { GamesHome } from './GamesHome';
@@ -226,4 +227,20 @@ it('prevents a second play while checking', () => {
   expect(render({ ...installed, status: 'checking' })).toMatch(
     /<button[^>]*disabled[^>]*>[^]*?Checking…/
   );
+});
+
+it('uses explicit pin states and hides search for small libraries', () => {
+  const renderPins = (ids: string[]) =>
+    renderToStaticMarkup(
+      <PinManagerModal
+        isOpen
+        games={[installed.info]}
+        unpinnedGameIds={ids}
+        onTogglePin={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+  expect(renderPins([])).toContain('aria-pressed="true"');
+  expect(renderPins(['demo'])).toContain('aria-pressed="false"');
+  expect(renderPins([])).not.toContain('type="search"');
 });

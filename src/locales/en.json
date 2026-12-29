@@ -3,8 +3,10 @@
     "emptyDescription": "Try a different search term",
     "emptyTitle": "No games found",
     "searchPlaceholder": "Search games…",
-    "subtitle": "Toggle games to show or hide them in the games bar",
-    "title": "Pinned Games"
+    "subtitle": "Choose shortcuts for the games bar.",
+    "title": "Pinned Games",
+    "pinned": "Pinned",
+    "pin": "Pin"
   },
   "app": {
     "confirmUninstall": "Are you sure you want to uninstall this game?"

@@ -27,9 +27,10 @@ export function PinManagerModal({
 
   if (!isOpen) return null;
 
-  const filteredGames = games.filter((game) =>
-    game.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const searchable = games.length > 4;
+  const filteredGames = !searchable
+    ? games
+    : games.filter((game) => game.name.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
     <div className="modal-overlay">
@@ -59,20 +60,22 @@ export function PinManagerModal({
           </button>
         </div>
 
-        <div className="px-6 pb-4">
-          <div className="pin-search-wrap">
-            <Search className="pin-search-icon" aria-hidden="true" />
-            <input
-              type="text"
-              placeholder={t('pinModal.searchPlaceholder')}
-              aria-label={t('pinModal.searchPlaceholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pin-search"
-            />
+        {searchable && (
+          <div className="pin-search-area">
+            <div className="pin-search-wrap">
+              <Search className="pin-search-icon" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={t('pinModal.searchPlaceholder')}
+                placeholder={t('pinModal.searchPlaceholder')}
+                aria-label={t('pinModal.searchPlaceholder')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pin-search"
+              />
+            </div>
           </div>
-        </div>
-
+        )}
         <div className="modal-body">
           {filteredGames.length > 0 ? (
             <div className="pin-list">
@@ -107,19 +110,17 @@ interface PinCardProps {
 }
 
 function PinCard({ game, pinned, onToggle }: PinCardProps) {
+  const { t } = useTranslation();
   return (
     <button
       type="button"
       onClick={onToggle}
       className={cn('pin-card', pinned ? 'pin-card-pinned' : 'pin-card-unpinned')}
-      title={game.name}
-      // The pin glyph is the only thing distinguishing the two states and it is
-      // aria-hidden, so without this the button announces as just a game name.
       aria-pressed={pinned}
     >
       <div className="pin-card-icon">
-        {game.iconUrl ? (
-          <img src={game.iconUrl} alt="" />
+        {game.bannerUrl || game.iconUrl ? (
+          <img src={game.bannerUrl || game.iconUrl} alt="" />
         ) : (
           <span className="pin-card-icon-fallback">{game.name.charAt(0).toUpperCase()}</span>
         )}
@@ -127,9 +128,11 @@ function PinCard({ game, pinned, onToggle }: PinCardProps) {
 
       <div className="pin-card-info">
         <span className="pin-card-title">{game.name}</span>
+        <span className="caption">{game.genre.join(' · ')}</span>
       </div>
 
       <span className="pin-card-toggle" aria-hidden="true">
+        {pinned ? t('pinModal.pinned') : t('pinModal.pin')}{' '}
         {pinned ? (
           <Pin className="pin-card-toggle-pinned" />
         ) : (
