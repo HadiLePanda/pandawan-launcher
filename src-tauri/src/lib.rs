@@ -508,9 +508,22 @@ async fn launch_game(
     }
 }
 
+// The Windows folder picker expands short paths such as USERNA~1.
+// Resolve only the parent so a linked game folder cannot stand in for a sibling.
+fn matches_install_folder(game: &GameInstallation, root: &std::path::Path) -> bool {
+    if game.install_path == root.join(&game.game_id) {
+        return true;
+    }
+    let Some(parent) = game.install_path.parent() else {
+        return false;
+    };
+    game.install_path.file_name() == Some(std::ffi::OsStr::new(&game.game_id))
+        && matches!((parent.canonicalize(), root.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
+
 fn installed_at(game: &GameInstallation, root: &std::path::Path) -> bool {
     let exe = game.install_path.join(&game.executable);
-    game.install_path == root.join(&game.game_id)
+    matches_install_folder(game, root)
         && exe.is_file()
         && assert_path_inside_root(&game.install_path, root).is_ok()
         && assert_path_inside_root(&exe, &game.install_path).is_ok()
@@ -611,7 +624,7 @@ fn uninstall_files(
     }
     patch::recover(data, &expected, &id)?;
     if let Some(record) = load_installation(data, &id)? {
-        if record.game_id != id || record.install_path != expected {
+        if record.game_id != id || !matches_install_folder(&record, root) {
             return Err(invalid());
         }
         if expected.try_exists()? {
@@ -1093,6 +1106,9 @@ mod tests {
         assert!(!installed_at(&game, root.path()));
         std::fs::write(game.install_path.join(&game.executable), b"game").unwrap();
         assert!(installed_at(&game, root.path()));
+        let alias = root.path().join("chan-test").join("..");
+        assert!(installed_at(&game, &alias));
+        assert!(!matches_install_folder(&game, &game.install_path));
         assert!(!installed_at(&game, &root.path().join("other")));
     }
 
