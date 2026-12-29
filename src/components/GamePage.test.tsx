@@ -1,3 +1,4 @@
+import { GamesHome } from './GamesHome';
 import { VerifyGameModal } from './VerifyGameModal';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -184,4 +185,22 @@ it('explains the single channel badge and offers a picker for multiple channels'
   expect(
     render({ ...installed, info: { ...installed.info, availableChannels: ['alpha', 'beta'] } })
   ).not.toContain('Only one channel');
+});
+
+it('offers direct play only for a ready single-game library', () => {
+  const home = (game: Game, librarySize = 1) =>
+    renderToStaticMarkup(
+      <GamesHome
+        games={[game]}
+        librarySize={librarySize}
+        news={[]}
+        onSelectArticle={vi.fn()}
+        onPlay={vi.fn()}
+        onSelectGame={vi.fn()}
+      />
+    );
+  expect(home(installed)).toContain('>Play<');
+  expect(home({ ...installed, hasUpdate: true })).not.toContain('>Play<');
+  expect(home({ ...installed, status: 'running' })).not.toContain('>Play<');
+  expect(home(installed, 3)).not.toContain('library-feature');
 });

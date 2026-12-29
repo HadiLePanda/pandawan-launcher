@@ -96,7 +96,8 @@
   },
   "gamesHome": {
     "unknownGenre": "Unknown Genre",
-    "unavailableOnPlatform": "Not available on this device"
+    "unavailableOnPlatform": "Not available on this device",
+    "details": "Game details"
   },
   "gamesPage": {
     "emptyDescription": "Clear the filters to see them.",

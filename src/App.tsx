@@ -640,7 +640,7 @@ function App() {
     }
 
     return (
-      <GamesPage games={games}>
+      <GamesPage games={games.length <= 1 ? games : filteredGames}>
         {selectedGame ? (
           <GamePage
             game={selectedGame}
@@ -666,7 +666,11 @@ function App() {
           />
         ) : (
           <GamesHome
-            games={filteredGames}
+            games={games.length <= 1 ? games : filteredGames}
+            librarySize={games.length}
+            onPlay={launchGame}
+            news={news}
+            onSelectArticle={(article) => handleOpenArticle(article.gameId ?? '', article.id)}
             onSelectGame={handleSelectGame}
             onContextMenu={handleContextMenu}
           />
@@ -778,7 +782,7 @@ function App() {
         <UpdateBanner />
 
         <div className="app-body flex flex-row flex-1 overflow-hidden">
-          {activeView === 'games' && !selectedGameId && (
+          {activeView === 'games' && games.length > 1 && !selectedGameId && !newsArticle && (
             <FiltersPanel
               games={games.map((g) => g.info)}
               filters={gameFilters}
