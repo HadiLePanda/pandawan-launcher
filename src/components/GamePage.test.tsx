@@ -58,6 +58,19 @@ function render(game: Game, news: NewsItem[] = []) {
 }
 
 describe('game page', () => {
+  it('shows the installed build while an update is available', () => {
+    const html = render({ ...installed, hasUpdate: true });
+    expect(html).toContain('1.0.0-alpha.1 · Build 3');
+    expect(html).not.toContain('2.0.0-alpha.2');
+    expect(html).toContain('54 min');
+    expect(html).toContain('Update');
+  });
+
+  it('shows the full available version before installation', () => {
+    const html = render({ ...installed, installation: null, status: 'not_installed' });
+    expect(html).toContain('2.0.0-alpha.2');
+    expect(html).not.toContain('Build 3');
+  });
   it.each([
     ['installed', 'Play'],
     ['running', 'Close'],

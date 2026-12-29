@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatPlaytime, formatPlaytimeDecimal, formatNewsDate } from './utils';
+import { formatPlaytime, formatNewsDate } from './utils';
 
 describe('formatPlaytime', () => {
   it('formats zero as 0 min', () => {
@@ -19,35 +19,20 @@ describe('formatPlaytime', () => {
   });
 
   it('rounds to the nearest minute just under an hour', () => {
-    expect(formatPlaytime(3599)).toBe('60 min');
+    expect(formatPlaytime(3599)).toBe('1 h');
   });
 
   it('switches to hours at 3600 seconds', () => {
     expect(formatPlaytime(3600)).toBe('1 h');
   });
 
-  it('keeps one decimal for fractional hours', () => {
-    expect(formatPlaytime(45000)).toBe('12.5 h');
+  it('shows hours and minutes', () => {
+    expect(formatPlaytime(45000)).toBe('12 h 30 min');
   });
 
   it('strips trailing .0 for large whole hours', () => {
     expect(formatPlaytime(36000)).toBe('10 h');
     expect(formatPlaytime(360000)).toBe('100 h');
-  });
-});
-
-describe('formatPlaytimeDecimal', () => {
-  it('formats zero as 0h', () => {
-    expect(formatPlaytimeDecimal(0)).toBe('0h');
-  });
-
-  it('formats fractional hours with one decimal', () => {
-    expect(formatPlaytimeDecimal(360)).toBe('0.1h');
-    expect(formatPlaytimeDecimal(9000)).toBe('2.5h');
-  });
-
-  it('keeps trailing .0', () => {
-    expect(formatPlaytimeDecimal(3600)).toBe('1.0h');
   });
 });
 

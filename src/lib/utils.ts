@@ -19,19 +19,10 @@ export function formatBytes(bytes: number, decimals = 0): string {
 }
 
 export function formatPlaytime(seconds: number): string {
-  if (seconds <= 0) return '0 min';
-
-  if (seconds < 3600) {
-    return `${Math.max(1, Math.round(seconds / 60))} min`;
-  }
-
-  // Match formatBytes: one decimal, trailing .0 stripped via parseFloat.
-  return `${parseFloat((seconds / 3600).toFixed(1))} h`;
-}
-
-export function formatPlaytimeDecimal(seconds: number): string {
-  if (seconds <= 0) return '0h';
-  return `${(seconds / 3600).toFixed(1)}h`;
+  const minutes = seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : 0;
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
 }
 
 import { useEffect, useRef, useState } from 'react';

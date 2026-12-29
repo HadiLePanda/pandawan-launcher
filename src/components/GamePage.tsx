@@ -11,7 +11,7 @@ import {
   HardDrive,
   Newspaper,
 } from 'lucide-react';
-import { cn, formatBytes, formatPlaytimeDecimal, getTimeAgo } from '@/lib/utils';
+import { cn, formatBytes, formatPlaytime, getTimeAgo } from '@/lib/utils';
 import { handleImageError, resolveNewsImage } from '@/lib/cdn';
 import { KNOWN_CHANNELS, type Channel } from '@/lib/channels';
 import { GameContextMenu, type MenuAnchor } from '@components/GameContextMenu';
@@ -47,43 +47,16 @@ interface GamePageProps {
   onCancel?: () => void;
 }
 
-/**
- * i18next's `t`, narrow enough to pass around as a plain function.
- */
-type Translate = (key: string) => string;
-
-/**
- * Display form of a version. Always prefixed with `v`, and named by channel on a
- * prerelease: "ALPHA v0.4.0". On stable the channel is implied by the absence of
- * a suffix, so it says only "v0.4.0" rather than the redundant "RELEASE v0.4.0".
- *
- * The semver prerelease suffix is dropped because the channel name already
- * carries it - "ALPHA v0.4.0-alpha.1" stated the same thing twice.
- */
-function versionText(t: Translate, channel: string, version: string): string {
-  const v = `v${version.split('-')[0]}`;
-  if (channel === 'alpha') return `${t('gamePage.channelMenu.alpha').toUpperCase()} ${v}`;
-  if (channel === 'beta') return `${t('gamePage.channelMenu.beta').toUpperCase()} ${v}`;
-  return v;
+function useBuildLabel(game: Game) {
+  const { t } = useTranslation();
+  const local = game.installation;
+  if (!local) return game.info.version;
+  return t('gamePage.buildLabel', {
+    version: local.installed_version,
+    build: local.installed_build,
+  });
 }
 
-/**
- * Channel picker, shown from the game page's banner tools.
- *
- * The channel decides the manifest URL, so this is a real setting rather than a
- * display filter. Choosing the catalog's own channel clears the override, so a
- * later publisher change is picked up without touching this again.
- */
-/**
- * Which channels to offer in the picker.
- *
- * Only channels a game was actually published to. Offering "Release" for a game
- * that has only ever shipped an alpha sends the player to a manifest that 404s
- * at install time, which is exactly what the picker exists to prevent.
- *
- * The catalog declares the list. When it does not, the catalog's own channel is
- * the only safe answer: it is known to exist, whereas the other two are guesses.
- */
 function availableChannelsFor(catalogChannel: string, declared?: string[]): Channel[] {
   if (declared && declared.length > 0) {
     return KNOWN_CHANNELS.filter((c) => declared.includes(c));
@@ -220,6 +193,7 @@ export function GamePage({
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const channelTriggerRef = useRef<HTMLButtonElement>(null);
 
+  const buildLabel = useBuildLabel(game);
   const isDownloading = game.status === 'downloading' || game.status === 'updating';
   const isRunning = game.status === 'running';
   const isInstalled = game.status === 'installed';
@@ -318,9 +292,7 @@ export function GamePage({
             <div className="game-detail-banner-scrim" />
             <div className="game-detail-banner-content">
               <h1 className="game-detail-title">{game.info.name}</h1>
-              <span className="game-detail-version">
-                {versionText(t, channel, game.info.version)}
-              </span>
+              <span className="game-detail-version">{buildLabel}</span>
             </div>
             {channel !== 'stable' && (
               <span
@@ -416,7 +388,7 @@ export function GamePage({
                       <span className="game-detail-stat-label">{t('gamePage.playtimeLabel')}</span>
                       <span className="game-detail-stat-value">
                         <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                        {formatPlaytimeDecimal(game.installation.total_playtime_seconds)}
+                        {formatPlaytime(game.installation.total_playtime_seconds)}
                       </span>
                     </div>
                     <div className="game-detail-stat">
@@ -597,6 +569,7 @@ export function GameDetailsModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const buildLabel = useBuildLabel(game);
   const title =
     view === 'patchNotes'
       ? t('gamePage.patchNotes')
@@ -664,10 +637,7 @@ export function GameDetailsModal({
               <p className="game-page-desc selectable">{game.info.description}</p>
 
               <div className="game-info-grid">
-                <InfoRow
-                  label={t('gamePage.version')}
-                  value={versionText(t, game.info.channel, game.info.version)}
-                />
+                <InfoRow label={t('gamePage.version')} value={buildLabel} />
                 <InfoRow label={t('gamePage.size')} value={formatBytes(game.info.sizeBytes)} />
                 <InfoRow label={t('gamePage.developer')} value={game.info.developer} />
                 {game.info.supportedPlatforms && (
