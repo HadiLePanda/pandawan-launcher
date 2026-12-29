@@ -603,7 +603,7 @@ input.pin-search {
      long list would otherwise stretch the left column and leave a void under the
      screenshots. The left column scrolls instead of clipping. */
   grid-template-rows: 100%;
-  padding: var(--space-8);
+  padding: var(--space-5) var(--space-8);
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -655,13 +655,11 @@ input.pin-search {
   background: var(--ink-dim);
 }
 
-.game-detail-panel {
-  flex-shrink: 0;
-  padding: var(--space-4) var(--space-4) 0;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--ink-default) 9%, var(--surface-default));
-}
-
+/* One fixed ratio, under the column's own cap, so the box has exactly one
+   shape. object-fit re-crops the art for every ratio it is handed, so a box
+   whose ratio moved with the window showed 71% of the art's height at a 1280
+   window and 38% at 1920 - that difference is the zoom. Beyond the cap the
+   window adds width to the page, not height to this picture. */
 .game-detail-banner {
   position: relative;
   width: 100%;
@@ -674,7 +672,10 @@ input.pin-search {
      than most screens. Past that it keeps its width and gives up height, which
      crops the art a few percent rather than the whole page scrolling. */
   max-height: 46vh;
-  border-radius: var(--radius-md);
+  border-radius: 10px 10px 0 0;
+  /* Must not shrink. It is a flex item of the scrolling column, so without this
+     the browser squashed it whenever the column ran short. */
+  flex-shrink: 0;
   overflow: hidden;
   background: var(--surface-default);
 }
@@ -715,10 +716,12 @@ input.pin-search {
 }
 
 .game-detail-action-panel {
+  border-radius: 0 0 10px 10px;
   display: flex;
   align-items: center;
   gap: var(--space-9);
-  padding: var(--space-7) var(--space-4);
+  padding: var(--space-6);
+  background: var(--surface-default);
 }
 
 .game-detail-actions-left {
