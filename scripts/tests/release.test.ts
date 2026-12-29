@@ -35,6 +35,7 @@ const env = {
 beforeAll(() => {
   for (const file of [
     'scripts/lib',
+    'scripts/check-updater-keys.cjs',
     'node_modules/semver',
     'scripts/generate-manifest.py',
     'scripts/publish-game.mjs',
@@ -73,6 +74,31 @@ function signed(name: string) {
   expect(verifySignedFile(file, file + '.sig', pub)).toBe(true);
   return JSON.parse(read('bucket/' + name));
 }
+
+it('checks the signing key against the pinned public key in a path with spaces', () => {
+  const tmp = local('probe directory');
+  mkdirSync(tmp);
+  const config = 'src-tauri/tauri.conf.json';
+  const original = read(config);
+  const check = () =>
+    execFileSync(process.execPath, ['scripts/check-updater-keys.cjs'], {
+      cwd: root,
+      env: { ...env, TEMP: tmp, TMP: tmp, TMPDIR: tmp },
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
+  try {
+    const settings = JSON.parse(original);
+    settings.plugins.updater.pubkey = readFileSync(pub, 'utf8').trim();
+    writeFileSync(local(config), JSON.stringify(settings));
+    expect(check()).toContain('Signing check OK');
+    cpSync('src-tauri/updater.pub', pub);
+    expect(check).toThrow(/does not match updater.pub/);
+  } finally {
+    cpSync(key + '.pub', pub);
+    writeFileSync(local(config), original);
+  }
+}, 30000);
 
 it('recovers only a dead local publisher between writes', async () => {
   const boot = [

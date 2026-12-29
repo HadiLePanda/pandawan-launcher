@@ -26,70 +26,9 @@ const secretKeyPath = path.join(repoRoot, 'src-tauri', '.secrets', 'updater.key'
 const publicKeyPath = path.join(repoRoot, 'src-tauri', 'updater.pub');
 const configPath = path.join(repoRoot, 'src-tauri', 'tauri.conf.json');
 
-/** Resolve the Tauri CLI from node_modules so no global install is needed. */
-function tauriBin() {
-  const name = process.platform === 'win32' ? 'tauri.cmd' : 'tauri';
-  return path.join(repoRoot, 'node_modules', '.bin', name);
-}
+const { publicKeyBody, secretKeyBody, runTauriCli } = require('./lib/updater-key.mjs');
+const { verifySignedFile } = require('./lib/minisign-verify.mjs');
 
-function runTauri(args, opts = {}) {
-  return spawnSync(tauriBin(), args, {
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-    ...opts,
-  });
-}
-
-/**
- * Read the public key in the form `plugins.updater.pubkey` expects.
- *
- * `verify_signature()` in tauri-plugin-updater base64-decodes this value and then
- * parses the decoded text with `minisign_verify::PublicKey::decode`, so the config
- * holds the **base64 of a whole PublicKeyBox** - the `untrusted comment:` line plus
- * the key line.
- *
- * `tauri signer generate` writes `updater.pub` in exactly that form already, so it
- * is used verbatim. A `minisign`-CLI key file is plain text and must be encoded
- * first. Must stay in step with `publicKeyForConfig` in sync-updater-key.cjs.
- */
-function publicKeyBody(file) {
-  const raw = fs.readFileSync(file, 'utf-8').trim();
-  if (!raw) return null;
-  return /^untrusted comment:/i.test(raw) ? Buffer.from(raw, 'utf-8').toString('base64') : raw;
-}
-
-/**
- * Read the secret key in the base64 form the Tauri CLI decodes.
- *
- * A `tauri signer generate` key is already a single base64 blob. A minisign-CLI key
- * is plain text starting with an `untrusted comment:` header and must be encoded
- * first, otherwise the CLI fails with
- * "failed to decode base64 secret key: Invalid symbol 32, offset 9"
- * (offset 9 is the space in that header).
- *
- * Never log the returned value.
- */
-function secretKeyBody(file) {
-  const raw = fs.readFileSync(file, 'utf-8').trim();
-  if (!raw) return null;
-  return /^untrusted comment:/i.test(raw) ? Buffer.from(raw, 'utf-8').toString('base64') : raw;
-}
-
-/**
- * Confirm the Tauri CLI can actually sign with the secret key.
- *
- * This is the check that matters, and it uses only the documented tooling: the
- * same `tauri signer sign` command `tauri build` runs internally. A key in the
- * wrong format fails here with a precise error instead of silently producing an
- * unsigned release.
- *
- * Signature *verification* is deliberately not done here. The minisign CLI
- * rejects the untrusted comment Tauri writes ("Untrusted signature comment too
- * long" on minisign 0.12), so it cannot verify a Tauri signature at all. The
- * pubkey side is covered properly by src-tauri/tests/updater_signing_tests.rs,
- * which parses it with `minisign-verify` - the same crate the updater plugin
- * uses at runtime.
- */
 function verifySigningWorks() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'keys-check-'));
   const probe = path.join(tmp, 'probe.bin');
@@ -104,12 +43,10 @@ function verifySigningWorks() {
   env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? '';
 
   try {
-    const signed = runTauri(['signer', 'sign', probe], {
-      stdio: 'inherit',
+    const signed = runTauriCli(repoRoot, ['signer', 'sign', probe], {
+      stdio: ['ignore', 'ignore', 'inherit'],
       env,
       timeout: 60000,
-      // Never inherit a TTY: if the password is wrong the CLI would prompt and hang.
-      input: '',
     });
     if (signed.status !== 0 || !fs.existsSync(`${probe}.sig`)) {
       return {
@@ -119,6 +56,9 @@ function verifySigningWorks() {
           'written by `npm run tauri signer generate`, and TAURI_SIGNING_PRIVATE_KEY_PASSWORD ' +
           'must match the key if one was set',
       };
+    }
+    if (!verifySignedFile(probe, probe + '.sig', publicKeyPath)) {
+      return { ok: false, detail: 'the signing key does not match updater.pub' };
     }
     return { ok: true };
   } finally {
@@ -153,7 +93,9 @@ function main() {
     // `tauri signer generate` writes updater.key AND updater.key.pub, both
     // base64-encoded. The .pub is moved to src-tauri/updater.pub, the committed
     // location; the secret key stays in the gitignored .secrets directory.
-    const res = runTauri(['signer', 'generate', '-w', secretKeyPath, '--ci']);
+    const res = runTauriCli(repoRoot, ['signer', 'generate', '-w', secretKeyPath, '--ci'], {
+      stdio: 'inherit',
+    });
     if (res.status !== 0) process.exit(res.status ?? 1);
 
     const generatedPub = `${secretKeyPath}.pub`;
@@ -210,7 +152,7 @@ function main() {
     console.error('`npm run keys:generate` (safe only if no release has shipped).');
     process.exit(1);
   }
-  console.log('Signing check OK: the Tauri CLI signed a probe file with this key.');
+  console.log('Signing check OK: updater.pub verified the signed probe.');
 
   // Confirm the public key actually reached the Tauri config.
   const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
@@ -225,7 +167,7 @@ function syncIntoConfig() {
   const res = spawnSync(process.execPath, [path.join(__dirname, 'sync-updater-key.cjs')], {
     stdio: 'inherit',
   });
-  process.exit(res.status ?? 0);
+  process.exit(res.status ?? 1);
 }
 
 main();
