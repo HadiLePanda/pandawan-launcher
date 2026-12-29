@@ -1,11 +1,16 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { commands } from './commands';
-import { checkForUpdates } from './game-service';
+import { checkForUpdates, verifyGame } from './game-service';
 import { resolveManifestForPlatform } from './catalog-service';
 import type { GameManifest } from '@/types';
 
 vi.mock('./commands', () => ({
-  commands: { checkGameUpdate: vi.fn(), fetchRemoteText: vi.fn() },
+  commands: {
+    getGameInstallation: vi.fn(),
+    verifyGame: vi.fn(),
+    checkGameUpdate: vi.fn(),
+    fetchRemoteText: vi.fn(),
+  },
 }));
 
 vi.mock('./catalog-service', () => ({ resolveManifestForPlatform: vi.fn() }));
@@ -108,3 +113,15 @@ describe('checkForUpdates', () => {
     expect(checkGameUpdate).not.toHaveBeenCalled();
   });
 });
+
+it.each([{ installed_build: 149 }, { installed_version: '0.3.0' }, { channel: 'beta' }])(
+  'does not flag files from a different build as damaged (%o)',
+  async (mismatch) => {
+    (commands.getGameInstallation as Mock).mockResolvedValue({
+      status: 'ok',
+      data: { installed_version: '0.4.0', installed_build: 150, channel: 'stable', ...mismatch },
+    });
+    await expect(verifyGame('example-game', 'stable')).rejects.toThrow('Update the game');
+    expect(commands.verifyGame).not.toHaveBeenCalled();
+  }
+);

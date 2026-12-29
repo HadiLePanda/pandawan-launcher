@@ -300,7 +300,8 @@
     "issueOne": "{{count}} fichier à vérifier",
     "issueMany": "{{count}} fichiers à vérifier",
     "confirm": "Rechercher les fichiers absents ou endommagés ? Cette analyse peut prendre quelques minutes. Aucun fichier ne sera modifié.",
-    "hide": "Si tu fermes cette fenêtre, l’analyse continuera sans afficher les résultats."
+    "hide": "Si tu fermes cette fenêtre, l’analyse continuera sans afficher les résultats.",
+    "differentBuild": "La version publiée diffère de ta version installée. Mets le jeu à jour avant de vérifier ses fichiers."
   },
   "tray": {
     "quitWhileGameRunning": "Un jeu est en cours. Quitter l'arrêtera. Quitter quand même ?",

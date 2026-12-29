@@ -1,3 +1,4 @@
+import i18n from './i18n';
 import { commands } from './commands';
 import { Channel } from '@tauri-apps/api/core';
 import type { VerifyProgress } from '@/types';
@@ -139,6 +140,13 @@ export async function verifyGame(
   }
   const manifest = toPlatformManifest(gameId, resolved.manifest);
 
+  if (
+    manifest.version !== installation.installed_version ||
+    manifest.build_number !== installation.installed_build ||
+    installation.channel !== channel
+  ) {
+    throw new Error(i18n.t('verifyGameModal.differentBuild'));
+  }
   const channelHandle = new Channel<VerifyProgress>();
   channelHandle.onmessage = (row) => onProgress?.(row);
   return unwrapResult(

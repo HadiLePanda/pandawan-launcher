@@ -300,7 +300,8 @@
     "issueOne": "{{count}} file needs attention",
     "issueMany": "{{count}} files need attention",
     "confirm": "Check the installed files for missing or damaged data? This can take a few minutes. No files will change.",
-    "hide": "Closing this window hides the results. The check will continue."
+    "hide": "Closing this window hides the results. The check will continue.",
+    "differentBuild": "The published build differs from your installed version. Update the game before checking its files."
   },
   "tray": {
     "quitWhileGameRunning": "A game is running. Quitting will stop it. Quit anyway?",
