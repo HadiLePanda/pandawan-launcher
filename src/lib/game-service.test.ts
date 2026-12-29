@@ -78,6 +78,7 @@ describe('checkForUpdates', () => {
     // never reaches the update comparison.
     const result = await checkForUpdates('example-game', 'stable');
 
+    expect(resolveManifest).toHaveBeenCalledWith('example-game', 'stable', undefined, true);
     expect(result).toBe(true);
     expect(checkGameUpdate).toHaveBeenCalledTimes(1);
 

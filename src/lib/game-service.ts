@@ -127,7 +127,7 @@ export async function pendingUpdate(gameId: string, channel: string, refresh = t
 }
 
 export async function checkForUpdates(gameId: string, channel: string): Promise<boolean> {
-  return (await pendingUpdate(gameId, channel, false)) !== null;
+  return (await pendingUpdate(gameId, channel)) !== null;
 }
 
 export async function verifyGame(
