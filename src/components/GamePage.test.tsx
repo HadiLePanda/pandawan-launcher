@@ -52,7 +52,6 @@ function render(game: Game, news: NewsItem[] = []) {
       onPlay={action}
       onClose={action}
       onInstall={action}
-      onUpdate={action}
       onCancel={action}
       onVerify={action}
       onUninstall={action}
@@ -100,7 +99,7 @@ describe('game page', () => {
     expect(html).toContain('1.0.0-alpha.1 · Build 3');
     expect(html).not.toContain('2.0.0-alpha.2');
     expect(html).toContain('54 min');
-    expect(html).toContain('Update');
+    expect(html).toContain('Update and play');
   });
 
   it('shows the full available version before installation', () => {
@@ -219,4 +218,10 @@ it('pairs game information with its own cover and labeled values', () => {
   expect(html).toContain('info-art');
   expect(html).toContain('<dt');
   expect(html).toContain('1.0.0-alpha.1');
+});
+
+it('prevents a second play while checking', () => {
+  expect(render({ ...installed, status: 'checking' })).toMatch(
+    /<button[^>]*disabled[^>]*>[^]*?Checking…/
+  );
 });

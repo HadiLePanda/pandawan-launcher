@@ -96,7 +96,6 @@ function App() {
     cancelling,
     error,
     installGame,
-    updateGame,
     launchGame,
     closeGame,
     uninstallGame,
@@ -504,12 +503,6 @@ function App() {
     await installGame(gameId, channelFor(gameId, game.info.channel));
   };
 
-  const handleUpdateGame = async (gameId: string) => {
-    const game = games.find((g) => g.info.id === gameId);
-    if (!game) return;
-    await updateGame(gameId, channelFor(gameId, game.info.channel));
-  };
-
   const handleUninstallGame = async (gameId: string) => {
     if (confirm(t('app.confirmUninstall'))) {
       await uninstallGame(gameId);
@@ -649,7 +642,6 @@ function App() {
             onPlay={() => launchGame(selectedGame.info.id)}
             onClose={() => closeGame(selectedGame.info.id)}
             onInstall={() => handleInstallGame(selectedGame.info.id)}
-            onUpdate={() => handleUpdateGame(selectedGame.info.id)}
             onUninstall={() => handleUninstallGame(selectedGame.info.id)}
             onVerify={() => handleVerifyGame(selectedGame.info.id)}
             channel={channelFor(selectedGame.info.id, selectedGame.info.channel)}

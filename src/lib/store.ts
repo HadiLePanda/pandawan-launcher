@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Game, GameInstallation, LauncherSettings, NewsItem } from '@/types';
+import type { GameManifest, Game, GameInstallation, LauncherSettings, NewsItem } from '@/types';
 import * as catalogService from './catalog-service';
 import * as newsService from './news-service';
 import * as gameService from './game-service';
@@ -323,13 +323,17 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
   },
 
   launchGame: async (gameId) => {
-    const { updateGameStatus } = get();
+    const game = get().games.find((g) => g.info.id === gameId);
+    if (!game?.installation || game.status !== 'installed') return;
+    const { updateGameStatus, channelFor } = get();
+    const channel = channelFor(gameId, game.info.channel);
+    updateGameStatus(gameId, 'checking');
+    const manifest = await checkBeforePlay(gameId, channel);
+    if (get().games.find((g) => g.info.id === gameId)?.status !== 'checking') return;
+    if (manifest && !(await runPatchFlow(get, set, gameId, channel, 'updating', manifest))) return;
     try {
       updateGameStatus(gameId, 'running');
-      // The display name rides along so the tray's "Stop game" item and tooltip
-      // can name the game instead of its slug.
-      const name = get().games.find((g) => g.info.id === gameId)?.info.name;
-      await gameService.launchGame(gameId, name);
+      await gameService.launchGame(gameId, game.info.name);
     } catch (err) {
       updateGameStatus(gameId, 'installed');
       handleStoreError(err, set, 'launchGame');
@@ -387,7 +391,8 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
             g.info.id,
             get().channelFor(g.info.id, g.info.channel)
           );
-          setGameHasUpdate(get, set, g.info.id, hasUpdate);
+          if (get().games.find((current) => current.info.id === g.info.id) === g)
+            setGameHasUpdate(get, set, g.info.id, hasUpdate);
         } catch (err) {
           logger.warn('Update check failed', { gameId: g.info.id, error: String(err) });
         }
@@ -477,22 +482,49 @@ function mergeInstallations(games: Game[], installations: GameInstallation[]): G
   return [...gamesWithInstalls, ...newGames];
 }
 
+// Only the read-only check can time out. Never race a file swap against launch.
+async function checkBeforePlay(gameId: string, channel: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      gameService.pendingUpdate(gameId, channel),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 5000);
+      }),
+    ]);
+  } catch (err) {
+    logger.warn('Update check unavailable, starting installed game', {
+      gameId,
+      error: String(err),
+    });
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function runPatchFlow(
   get: GetState,
   set: SetState,
   gameId: string,
   channel: string,
-  activeStatus: 'downloading' | 'updating'
+  activeStatus: 'downloading' | 'updating',
+  checkedManifest?: GameManifest
 ) {
   const { updateGameStatus, setDownloadProgress, completeDownload } = get();
   updateGameStatus(gameId, activeStatus);
 
   try {
-    const { installation } = await gameService.patchGame(gameId, channel, {
-      onProgress: (id, snapshot) => setDownloadProgress(id, snapshot),
-      onComplete: (id) => completeDownload(id),
-      onError: (message) => set((state) => ({ ...state, error: message })),
-    });
+    const { installation } = await gameService.patchGame(
+      gameId,
+      channel,
+      {
+        onProgress: (id, snapshot) => setDownloadProgress(id, snapshot),
+        onComplete: (id) => completeDownload(id),
+        onError: (message) => set((state) => ({ ...state, error: message })),
+      },
+      checkedManifest
+    );
 
     updateGameStatus(gameId, 'installed', installation);
     set((state) => ({
@@ -520,6 +552,7 @@ async function runPatchFlow(
         body: i18n.t('notifications.installComplete'),
       });
     }
+    return true;
   } catch (err) {
     const fallbackStatus = activeStatus === 'downloading' ? 'not_installed' : 'installed';
     updateGameStatus(gameId, fallbackStatus);
@@ -527,6 +560,7 @@ async function runPatchFlow(
     // entry. Without this the row stayed in Downloads forever after a cancel.
     get().removeDownload(gameId);
     handleStoreError(err, set, `runPatchFlow:${activeStatus}`);
+    return false;
   }
 }
 

@@ -71,14 +71,15 @@
     "playtimeLabel": "Play time",
     "size": "Size",
     "unavailableOnPlatform": "Not available on this device",
-    "update": "Update",
+    "update": "Update and play",
     "updating": "Updating",
     "version": "Version",
     "screenshots": "Screenshots",
     "viewScreenshot": "View screenshot",
     "previousScreenshot": "Previous screenshot",
     "nextScreenshot": "Next screenshot",
-    "onlyChannel": "Only one channel is available"
+    "onlyChannel": "Only one channel is available",
+    "checking": "Checking…"
   },
   "gamesHome": {
     "unknownGenre": "Unknown Genre",

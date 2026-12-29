@@ -35,7 +35,6 @@ interface GamePageProps {
   /** Stop a running game. The primary button becomes this while status is running. */
   onClose?: () => void;
   onInstall: () => void;
-  onUpdate: () => void;
   onUninstall: () => void;
   onVerify: () => void;
   /** Channel currently in effect, including any per-game override. */
@@ -186,7 +185,6 @@ export function GamePage({
   onPlay,
   onClose,
   onInstall,
-  onUpdate,
   onUninstall,
   onVerify,
   channel,
@@ -206,6 +204,7 @@ export function GamePage({
 
   const buildLabel = useBuildLabel(game);
   const channels = availableChannelsFor(catalogChannel, game.info.availableChannels);
+  const checking = game.status === 'checking';
   const canChoose = channels.length > 1 || !channels.includes(channel as Channel);
   const channelName =
     channel === 'alpha'
@@ -239,6 +238,7 @@ export function GamePage({
   };
 
   const primaryLabel = () => {
+    if (checking) return t('gamePage.checking');
     if (unavailable) return t('gamePage.unavailableOnPlatform');
     if (isDownloading) {
       return game.status === 'updating' ? t('gamePage.updating') : t('gamePage.installing');
@@ -269,7 +269,6 @@ export function GamePage({
       return onClose();
     }
     if (isInstalled) {
-      if (hasUpdate) return onUpdate();
       return onPlay();
     }
     return onInstall();
@@ -315,6 +314,7 @@ export function GamePage({
                 {canChoose ? (
                   <button
                     type="button"
+                    disabled={checking || isDownloading}
                     ref={channelTriggerRef}
                     onClick={() => setIsChannelOpen((open) => !open)}
                     className="game-channel-badge"
@@ -362,7 +362,9 @@ export function GamePage({
               <button
                 type="button"
                 onClick={handlePrimaryClick}
-                disabled={unavailable || (isDownloading && !onCancel) || (isRunning && !onClose)}
+                disabled={
+                  checking || unavailable || (isDownloading && !onCancel) || (isRunning && !onClose)
+                }
                 aria-label={isDownloading && onCancel ? t('downloads.cancel') : undefined}
                 title={unavailableTitle()}
                 className={cn(
@@ -390,7 +392,7 @@ export function GamePage({
                     <X className="w-5 h-5" />
                     <span>{primaryLabel()}</span>
                   </>
-                ) : isInstalled && hasUpdate ? (
+                ) : checking || (isInstalled && hasUpdate) ? (
                   <>
                     <RefreshCw className="w-5 h-5" />
                     <span>{primaryLabel()}</span>

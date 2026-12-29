@@ -224,7 +224,8 @@ export interface CatalogGameEntry {
   supportedPlatforms?: string[];
 }
 
-export type GameStatus = 'not_installed' | 'installed' | 'updating' | 'downloading' | 'running';
+export type GameStatus =
+  'checking' | 'not_installed' | 'installed' | 'updating' | 'downloading' | 'running';
 
 export interface Game {
   info: GameInfo;

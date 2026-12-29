@@ -1,8 +1,14 @@
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import {
   checkForUpdates as serviceCheckForUpdates,
   loadInstallation,
   loadInstalledGames,
+  pendingUpdate,
+  launchGame,
   patchGame,
 } from './game-service';
 import {
@@ -16,6 +22,8 @@ vi.mock('./game-service', () => ({
   checkForUpdates: vi.fn(),
   loadInstallation: vi.fn(),
   loadInstalledGames: vi.fn(),
+  pendingUpdate: vi.fn(),
+  launchGame: vi.fn(),
   patchGame: vi.fn(),
   rememberSupportedPlatforms: vi.fn(),
 }));
@@ -265,5 +273,75 @@ describe('store loadGames update checks', () => {
     await store.useLauncherStore.getState().loadGames();
 
     expect(serviceCheckForUpdates).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Play with an isolated installation', () => {
+  let play: () => Promise<void>;
+  let started: string[];
+  beforeEach(async (ctx) => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    const dir = mkdtempSync(join(tmpdir(), 'pandawan-play-'));
+    ctx.onTestFinished(() => {
+      vi.useRealTimers();
+      rmSync(dir, { recursive: true, force: true });
+    });
+    const exe = join(dir, 'demo.cjs');
+    writeFileSync(exe, "console.log('old')");
+    started = [];
+    const { useLauncherStore } = await import('./store');
+    const installation = { ...makeInstallation(), install_path: dir, executable: 'demo.cjs' };
+    useLauncherStore.setState({ games: [makeGame({ installation, hasUpdate: true })] });
+    play = () => useLauncherStore.getState().launchGame('game-1');
+    (pendingUpdate as Mock).mockResolvedValue({ build_number: 3 });
+    (patchGame as Mock).mockImplementation(async () => {
+      writeFileSync(exe, "console.log('new')");
+      return { installation: { ...installation, installed_build: 3 } };
+    });
+    (launchGame as Mock).mockImplementation(async () => {
+      started.push(execFileSync(process.execPath, [exe], { cwd: dir, encoding: 'utf8' }).trim());
+    });
+  });
+  it('patches the checked build before starting once on double Play', async () => {
+    await Promise.all([play(), play()]);
+    expect(patchGame).toHaveBeenCalledWith('game-1', 'stable', expect.anything(), {
+      build_number: 3,
+    });
+    expect(started).toEqual(['new']);
+  });
+  it('plays the current build without a download', async () => {
+    vi.mocked(pendingUpdate).mockResolvedValue(null);
+    await play();
+    expect(started).toEqual(['old']);
+    expect(patchGame).not.toHaveBeenCalled();
+  });
+  it('starts the installed build when offline despite a cached update', async () => {
+    vi.mocked(pendingUpdate).mockRejectedValue(new Error('offline'));
+    await play();
+    expect(started).toEqual(['old']);
+  });
+  it('ignores a late check after starting offline', async () => {
+    vi.useFakeTimers();
+    let finish!: (m: unknown) => void;
+    (pendingUpdate as Mock).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const attempt = play();
+    await vi.advanceTimersByTimeAsync(5000);
+    await attempt;
+    finish({ build_number: 3 });
+    await Promise.resolve();
+    expect(started).toEqual(['old']);
+    expect(patchGame).not.toHaveBeenCalled();
+  });
+  it.each(['cancelled', 'disk full'])('stops on %s and permits retry', async (reason) => {
+    vi.mocked(patchGame).mockRejectedValueOnce(new Error(reason));
+    await play();
+    expect(started).toEqual([]);
+    await play();
+    expect(started).toEqual(['new']);
   });
 });

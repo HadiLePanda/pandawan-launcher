@@ -30,22 +30,17 @@ export interface PatchResult {
 export async function patchGame(
   gameId: string,
   channel: string,
-  callbacks: PatchCallbacks
+  callbacks: PatchCallbacks,
+  checkedManifest?: GameManifest
 ): Promise<PatchResult> {
-  const resolved = await resolveManifestForPlatform(gameId, channel);
-  if (resolved.status === 'unavailable') {
-    throw new Error('No build of ' + gameId + ' is available for this platform.');
-  }
-  const manifest = resolved.manifest;
-
-  const platformManifest = toPlatformManifest(gameId, manifest);
+  const platformManifest = checkedManifest ?? (await resolveBuild(gameId, channel));
   const baseUrl = platformManifest.base_url ?? '';
 
   const downloadChannel = createDownloadChannel(gameId, callbacks);
   const installation = unwrapResult(
     await commands.installGame(platformManifest, baseUrl, downloadChannel)
   );
-  return { manifest, installation };
+  return { manifest: platformManifest, installation };
 }
 
 /**
@@ -116,13 +111,23 @@ export async function closeGame(gameId: string): Promise<void> {
   unwrapResult(await commands.closeGame(gameId));
 }
 
-export async function checkForUpdates(gameId: string, channel: string): Promise<boolean> {
+async function resolveBuild(gameId: string, channel: string) {
   const resolved = await resolveManifestForPlatform(gameId, channel);
-  if (resolved.status === 'unavailable') {
+  if (resolved.status === 'unavailable')
     throw new Error('No build of ' + gameId + ' is available for this platform.');
-  }
   const manifest = toPlatformManifest(gameId, resolved.manifest);
-  return unwrapResult(await commands.checkGameUpdate(gameId, manifest));
+  if (manifest.game_id !== gameId || manifest.channel !== channel)
+    throw new Error('Game or channel mismatch');
+  return manifest;
+}
+
+export async function pendingUpdate(gameId: string, channel: string) {
+  const manifest = await resolveBuild(gameId, channel);
+  return unwrapResult(await commands.checkGameUpdate(gameId, manifest)) ? manifest : null;
+}
+
+export async function checkForUpdates(gameId: string, channel: string): Promise<boolean> {
+  return (await pendingUpdate(gameId, channel)) !== null;
 }
 
 export async function verifyGame(
