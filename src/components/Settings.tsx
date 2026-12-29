@@ -649,7 +649,7 @@ function AboutSettings({ settings, onChange }: TabProps) {
         {logsError && <p className="caption text-red-400">{logsError}</p>}
       </div>
 
-      <p className="caption">© 2026 Pandawan Corp · {t('settings.about.rights')}</p>
+      <p className="caption mt-auto pt-4">© 2026 Pandawan Corp · {t('settings.about.rights')}</p>
     </div>
   );
 }
