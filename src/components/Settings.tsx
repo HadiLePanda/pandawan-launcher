@@ -487,7 +487,6 @@ function AccountSettings() {
       <SettingItem
         icon={User}
         title={t('settings.account.avatar.title')}
-        description={t('settings.account.avatar.description')}
       >
         <div className="avatar-picker">
           {AVATAR_IDS.map((id) => (
@@ -506,7 +505,6 @@ function AccountSettings() {
           ))}
         </div>
       </SettingItem>
-      <p className="caption">{t('settings.account.comingSoon')}</p>
     </div>
   );
 }
@@ -572,7 +570,7 @@ function AboutSettings({ settings, onChange }: TabProps) {
                 : null;
 
   return (
-    <div className="setting-group">
+    <div className="setting-group min-h-full">
       <div className="about-brand">
         {' '}
         <img src="/orbit.svg" alt="" className="about-logo" width={56} height={56} />

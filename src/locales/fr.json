@@ -174,7 +174,6 @@
     },
     "account": {
       "avatar": {
-        "description": "Choisis ton apparence dans le launcher",
         "title": "Photo de profil",
         "options": {
           "panda-blue": "Bleu",
@@ -185,8 +184,7 @@
           "panda-rose": "Rose timide",
           "panda-jade": "Jade avec lunettes"
         }
-      },
-      "comingSoon": "Les fonctionnalités de compte arrivent bientôt."
+      }
     },
     "general": {
       "installLocation": {
