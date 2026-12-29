@@ -2,7 +2,7 @@ use crate::download::{DownloadError, DownloadManager, FileDownloadTask};
 use crate::path_utils::{assert_path_inside, safe_join, validate_download_url, validate_game_id};
 use crate::types::{
     DownloadEvent, FileCheck, FileEntry, GameInstallation, GameManifest, LauncherError,
-    PatchProgress, PatchState, PatchStatus, VerifyProgress,
+    VerifyProgress,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -11,10 +11,9 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use tauri::ipc::Channel;
 use tokio::io::{AsyncReadExt, BufReader};
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::RwLock;
 mod partials;
 pub(crate) use partials::discard as discard_partials;
 mod swap;
@@ -23,7 +22,6 @@ pub(crate) use swap::{recover, recover_pending};
 
 pub struct PatchManager {
     download_manager: RwLock<DownloadManager>,
-    state: Arc<Mutex<PatchStatus>>,
 }
 
 impl PatchManager {
@@ -32,13 +30,6 @@ impl PatchManager {
     pub fn new(max_concurrent: usize, speed_limit: Option<u64>) -> Result<Self, LauncherError> {
         Ok(Self {
             download_manager: RwLock::new(DownloadManager::new(max_concurrent, speed_limit)?),
-            state: Arc::new(Mutex::new(PatchStatus {
-                game_id: String::new(),
-                current_version: String::new(),
-                target_version: String::new(),
-                status: PatchState::Idle,
-                progress: PatchProgress::default(),
-            })),
         })
     }
 
@@ -126,15 +117,6 @@ impl PatchManager {
         base_url: String,
         on_event: Channel<DownloadEvent>,
     ) -> Result<GameInstallation, PatchError> {
-        {
-            let mut state = self.state.lock().await;
-            state.game_id = manifest.game_id.clone();
-            state.current_version = "none".to_string();
-            state.target_version = manifest.version.clone();
-            state.status = PatchState::Checking;
-            state.progress = PatchProgress::default();
-        }
-
         self.download_manager.read().await.reset_cancel();
         validate_game_id(&manifest.game_id)?;
 
@@ -217,27 +199,18 @@ impl PatchManager {
         if required > 0 {
             let available = fs4::available_space(&staging)?;
             if required > available {
-                self.state.lock().await.status = PatchState::Error;
                 return Err(PatchError::Other(format!(
                     "Insufficient disk space in {}. Need {required} bytes, {available} available.",
                     parent.display()
                 )));
             }
         }
-        {
-            let mut state = self.state.lock().await;
-            state.status = PatchState::Downloading;
-            state.progress.total_files = download_tasks.len();
-            state.progress.total_bytes = total;
-        }
         let total_files = download_tasks.len();
         let dm = self.download_manager.read().await;
         dm.download_files(download_tasks, on_event.clone()).await?;
-        let mut state = self.state.lock().await;
         if dm.is_cancelled() {
             return Err(DownloadError::Cancelled.into());
         }
-        state.status = PatchState::Installing;
         // No await between the first rename and the record write.
         let mut swap = FileSwap::new(&install_path)?;
         let previous_files = previous
@@ -252,9 +225,6 @@ impl PatchManager {
         save_installation_keeping_playtime(app_data_dir, &mut installation)?;
         swap.commit()?;
         let _ = fs::remove_dir(staging);
-        state.progress.completed_files = total_files;
-        state.progress.downloaded_bytes = state.progress.total_bytes;
-        state.status = PatchState::Complete;
         let _ = on_event.send(DownloadEvent::Complete {
             completed_files: total_files,
             total_files,
@@ -362,10 +332,6 @@ impl PatchManager {
             .write()
             .await
             .set_limits(max_concurrent, speed_limit);
-    }
-
-    pub async fn get_status(&self) -> PatchStatus {
-        self.state.lock().await.clone()
     }
 }
 
@@ -477,10 +443,6 @@ impl From<PatchError> for LauncherError {
 }
 
 /// Serializes the read-modify-write of an installation record.
-///
-/// save_installation is atomic against a crash but not against another writer, and
-/// two writers read-modify-write this file. tokio::sync::Mutex is already imported
-/// under that name, so this one is spelled in full.
 static INSTALLATION_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Poisoning means a previous holder panicked mid-write. The file was written
@@ -932,15 +894,6 @@ mod tests {
     // =========================================================================
 
     #[tokio::test]
-    async fn test_patch_manager_new() {
-        let manager = PatchManager::new(4, Some(1024)).expect("the HTTP client builds");
-        let status = manager.get_status().await;
-
-        assert_eq!(status.status, PatchState::Idle);
-        assert_eq!(status.game_id, "");
-    }
-
-    #[tokio::test]
     async fn test_check_for_updates_new_install() {
         let temp_dir = tempfile::tempdir().unwrap();
         let install_path = temp_dir.path().join("install");
@@ -1322,7 +1275,7 @@ mod tests {
     }
 
     // =========================================================================
-    // Helper Functions for Tests
+    // Installation recovery
     // =========================================================================
 
     #[tokio::test]
