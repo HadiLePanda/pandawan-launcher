@@ -206,3 +206,19 @@ it('keeps white Play text readable on both green backgrounds', () => {
   });
   expect(backgrounds).toEqual(['#008738', '#007631']);
 });
+
+it('uses theme colours for the latest news text and link on light backgrounds', () => {
+  const colors = new Map<string, string>();
+  parseStylesheet().walkRules((rule) => {
+    rule.walkDecls('color', (decl) => {
+      for (const selector of rule.selectors) colors.set(selector, decl.value);
+    });
+  });
+  for (const selector of ['.game-detail-news-card time', '.game-detail-news-card-excerpt'])
+    expect(colors.get('.light ' + selector)).toBe(
+      'color-mix(in srgb, var(--ink-muted) 70%, var(--ink-default))'
+    );
+  expect(colors.get('.light .game-detail-read')).toBe('var(--blue)');
+  expect(colors.get('.game-detail-news-card-excerpt')).toBe('#bdc3ce');
+  expect(colors.get('.game-detail-read')).toBe('#6cb5ff');
+});

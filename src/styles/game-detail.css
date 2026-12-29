@@ -1323,6 +1323,13 @@ button.game-channel-badge:hover {
   color: #6cb5ff;
   font-weight: 600;
 }
+.light .game-detail-news-card time,
+.light .game-detail-news-card-excerpt {
+  color: color-mix(in srgb, var(--ink-muted) 70%, var(--ink-default));
+}
+.light .game-detail-read {
+  color: var(--blue);
+}
 .game-detail-news-card:hover .game-detail-read {
   text-decoration: underline;
 }
