@@ -1375,7 +1375,6 @@ mod tests {
 
         assert_eq!(settings.max_concurrent_downloads, 4);
         assert_eq!(settings.language, "en");
-        assert!(settings.auto_update_games);
         assert!(settings.close_to_tray);
     }
 
@@ -1526,7 +1525,10 @@ mod tests {
 
         // Specified values should be loaded
         assert_eq!(settings.language, "de");
-        assert!(!settings.auto_update_games);
+        assert!(serde_json::to_value(&settings)
+            .unwrap()
+            .get("autoUpdateGames")
+            .is_none());
 
         // Unspecified values should use defaults
         assert_eq!(settings.max_concurrent_downloads, 4); // Default

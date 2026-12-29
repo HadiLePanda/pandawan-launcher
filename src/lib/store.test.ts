@@ -83,7 +83,6 @@ function makeSettings(overrides?: Partial<LauncherSettings>): LauncherSettings {
     gamesInstallPath: null,
     maxDownloadSpeed: null,
     maxConcurrentDownloads: 4,
-    autoUpdateGames: true,
     autoUpdateLauncher: true,
     closeToTray: true,
     trayHintShown: false,
@@ -222,10 +221,7 @@ describe('store refreshInstallation', () => {
   });
 });
 
-// Focused coverage for the autoUpdateGames toggle: loadGames triggers an
-// automatic update-status refresh only when the setting allows it. Manual
-// per-game checks (checkForUpdates) are covered above and stay ungated.
-describe('store loadGames autoUpdateGames gating', () => {
+describe('store loadGames update checks', () => {
   let store: typeof import('./store');
 
   beforeEach(async () => {
@@ -240,23 +236,24 @@ describe('store loadGames autoUpdateGames gating', () => {
     });
   });
 
-  it('refreshes update status when autoUpdateGames is enabled', async () => {
+  it('checks installed games on every library load', async () => {
     await store.useLauncherStore.getState().loadGames();
 
     expect(serviceCheckForUpdates).toHaveBeenCalledTimes(1);
     expect(serviceCheckForUpdates).toHaveBeenCalledWith('game-1', 'stable');
   });
 
-  it('skips the update-status refresh when autoUpdateGames is disabled', async () => {
-    store.useLauncherStore.setState({ settings: makeSettings({ autoUpdateGames: false }) });
+  it('ignores a disabled check from old settings', async () => {
+    const legacySettings = { ...makeSettings(), autoUpdateGames: false };
+    store.useLauncherStore.setState({ settings: legacySettings });
 
     await store.useLauncherStore.getState().loadGames();
 
     expect(loadInstalledGames).toHaveBeenCalledTimes(1);
-    expect(serviceCheckForUpdates).not.toHaveBeenCalled();
+    expect(serviceCheckForUpdates).toHaveBeenCalledTimes(1);
   });
 
-  it('treats missing settings as enabled, matching DEFAULT_SETTINGS', async () => {
+  it('checks before preferences finish loading', async () => {
     store.useLauncherStore.setState({ settings: null });
 
     await store.useLauncherStore.getState().loadGames();

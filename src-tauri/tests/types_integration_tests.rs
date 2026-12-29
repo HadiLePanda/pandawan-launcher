@@ -425,7 +425,6 @@ fn test_launcher_settings_default() {
     assert!(settings.games_install_path.is_none());
     assert!(settings.max_download_speed.is_none());
     assert_eq!(settings.max_concurrent_downloads, 4);
-    assert!(settings.auto_update_games);
     assert!(settings.auto_update_launcher);
     assert!(settings.close_to_tray);
     assert_eq!(settings.language, "en");
@@ -466,7 +465,6 @@ fn test_launcher_settings_serialization() {
         games_install_path: Some(PathBuf::from("D:/Games")),
         max_download_speed: Some(5_000_000), // 5 MB/s
         max_concurrent_downloads: 8,
-        auto_update_games: false,
         auto_update_launcher: false,
         close_to_tray: false,
         language: "fr".to_string(),
@@ -480,7 +478,6 @@ fn test_launcher_settings_serialization() {
 
     assert_eq!(deserialized.max_concurrent_downloads, 8);
     assert_eq!(deserialized.language, "fr");
-    assert!(!deserialized.auto_update_games);
     assert_eq!(
         deserialized.games_install_path,
         Some(PathBuf::from("D:/Games"))

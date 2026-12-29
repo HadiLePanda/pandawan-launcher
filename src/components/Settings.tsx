@@ -50,7 +50,6 @@ const DEFAULT_SETTINGS: LauncherSettings = {
   gamesInstallPath: null,
   maxDownloadSpeed: null,
   maxConcurrentDownloads: 4,
-  autoUpdateGames: true,
   autoUpdateLauncher: true,
   closeToTray: true,
   trayHintShown: false,
@@ -447,12 +446,6 @@ function DownloadSettings({ settings, onChange }: TabProps) {
         </select>
       </SettingItem>
 
-      <ToggleSetting
-        title={t('settings.downloads.autoUpdateGames.title')}
-        description={t('settings.downloads.autoUpdateGames.description')}
-        checked={settings.autoUpdateGames}
-        onChange={(checked) => onChange({ autoUpdateGames: checked })}
-      />
     </div>
   );
 }

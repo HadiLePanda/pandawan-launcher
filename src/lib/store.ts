@@ -308,11 +308,7 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
       // The install path needs each game's declared platforms to judge a flat,
       // pre-platform manifest. Cached here rather than re-fetched per install.
       gameService.rememberSupportedPlatforms(get().games.map((g) => g.info));
-      // Missing settings (not loaded yet) are treated as enabled, matching the
-      // DEFAULT_SETTINGS in Settings.tsx where autoUpdateGames defaults to true.
-      if (get().settings?.autoUpdateGames ?? true) {
-        await get().refreshUpdateStatus();
-      }
+      await get().refreshUpdateStatus();
     } catch (err) {
       handleStoreError(err, set, 'loadGames');
     }

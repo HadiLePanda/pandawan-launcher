@@ -300,7 +300,6 @@ pub struct LauncherSettings {
     pub max_download_speed: Option<u64>, // bytes per second, None = unlimited
     #[specta(type = u32)]
     pub max_concurrent_downloads: usize,
-    pub auto_update_games: bool,
     pub auto_update_launcher: bool,
     pub close_to_tray: bool,
     /// Whether the one-time "still running in the tray" tutorial has been
@@ -341,7 +340,6 @@ impl Default for LauncherSettings {
             games_install_path: None,
             max_download_speed: None,
             max_concurrent_downloads: 4,
-            auto_update_games: true,
             auto_update_launcher: true,
             // Closing hides to the tray by default, as Steam and Battle.net do.
             // A close that quits is the deliberate opt-out, and the old default
@@ -835,7 +833,6 @@ mod tests {
         let settings = LauncherSettings::default();
         assert_eq!(settings.max_concurrent_downloads, 4);
         assert_eq!(settings.language, "en");
-        assert!(settings.auto_update_games);
         assert!(settings.auto_update_launcher);
         assert!(settings.close_to_tray);
         assert!(!settings.tray_hint_shown);
@@ -851,7 +848,6 @@ mod tests {
             games_install_path: Some(PathBuf::from("/games")),
             max_download_speed: Some(1_000_000),
             max_concurrent_downloads: 8,
-            auto_update_games: false,
             auto_update_launcher: false,
             close_to_tray: false,
             tray_hint_shown: false,
@@ -867,7 +863,6 @@ mod tests {
 
         assert_eq!(deserialized.max_concurrent_downloads, 8);
         assert_eq!(deserialized.language, "fr");
-        assert!(!deserialized.auto_update_games);
         assert_eq!(
             deserialized.games_install_path,
             Some(PathBuf::from("/games"))

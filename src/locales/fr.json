@@ -160,10 +160,6 @@
       "rights": "Tous droits réservés"
     },
     "downloads": {
-      "autoUpdateGames": {
-        "description": "Vérifier les jeux installés au démarrage. Choisis Mettre à jour sur la page du jeu pour télécharger une nouvelle version.",
-        "title": "Rechercher les mises à jour des jeux"
-      },
       "concurrent": {
         "title": "Téléchargements simultanés"
       },

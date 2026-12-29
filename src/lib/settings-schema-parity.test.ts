@@ -110,7 +110,6 @@ const DEFAULT_SETTINGS_SHAPE: Record<keyof LauncherSettings, unknown> = {
   gamesInstallPath: null,
   maxDownloadSpeed: null,
   maxConcurrentDownloads: 4,
-  autoUpdateGames: true,
   autoUpdateLauncher: true,
   closeToTray: true,
   trayHintShown: false,

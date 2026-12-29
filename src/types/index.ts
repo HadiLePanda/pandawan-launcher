@@ -133,7 +133,6 @@ export interface LauncherSettings {
   gamesInstallPath: string | null;
   maxDownloadSpeed: number | null;
   maxConcurrentDownloads: number;
-  autoUpdateGames: boolean;
   autoUpdateLauncher: boolean;
   closeToTray: boolean;
   /** One-time tray tutorial has been shown; persisted so it never returns. */

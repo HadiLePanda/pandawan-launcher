@@ -192,7 +192,6 @@ export type LauncherSettings = {
   gamesInstallPath: string | null;
   maxDownloadSpeed: number | null;
   maxConcurrentDownloads: number;
-  autoUpdateGames: boolean;
   autoUpdateLauncher: boolean;
   closeToTray: boolean;
   trayHintShown: boolean;

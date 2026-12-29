@@ -648,7 +648,6 @@ fn test_settings_migration_workflow() {
     assert_eq!(settings.language, "en");
     assert_eq!(settings.max_concurrent_downloads, 4);
     // Missing fields should use defaults
-    assert!(settings.auto_update_games); // Default
     assert!(settings.auto_update_launcher); // Default
     assert!(settings.close_to_tray); // Default
 }

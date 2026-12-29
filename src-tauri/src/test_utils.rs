@@ -89,7 +89,6 @@ pub fn create_test_settings() -> LauncherSettings {
         games_install_path: None,
         max_download_speed: None,
         max_concurrent_downloads: 4,
-        auto_update_games: true,
         auto_update_launcher: true,
         close_to_tray: true,
         language: "en".to_string(),
@@ -246,7 +245,6 @@ mod tests {
 
         assert_eq!(settings.max_concurrent_downloads, 4);
         assert_eq!(settings.language, "en");
-        assert!(settings.auto_update_games);
     }
 
     #[test]
