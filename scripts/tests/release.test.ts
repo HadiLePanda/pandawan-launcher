@@ -106,13 +106,14 @@ it('rejects stale or invalid updater signatures after a local build', () => {
   const original = read(config);
   const entry = tauriCliPath(root);
   const shim = readFileSync(entry, 'utf8');
-  const bundle = local('src-tauri/target/release/bundle');
+  const target = local('isolated target');
+  const bundle = path.join(target, 'release/bundle');
   mkdirSync(bundle, { recursive: true });
   writeFileSync(path.join(bundle, 'old.sig'), 'stale');
   const build = (mode: string) =>
     execFileSync(process.execPath, ['scripts/build-signed.cjs'], {
       cwd: root,
-      env: { ...env, BUILD_MODE: mode },
+      env: { ...env, BUILD_MODE: mode, CARGO_TARGET_DIR: target },
       encoding: 'utf8',
       stdio: 'pipe',
     });
@@ -125,7 +126,7 @@ it('rejects stale or invalid updater signatures after a local build', () => {
       `
       if (process.argv[2] === 'build') {
         if (process.env.BUILD_MODE === 'empty') process.exit(0);
-        const file = 'target/release/bundle/' + process.env.BUILD_MODE;
+        const file = require('node:path').join(process.env.CARGO_TARGET_DIR, 'release/bundle', process.env.BUILD_MODE);
         const fs = require('node:fs');
         fs.writeFileSync(file, 'fixture');
         if (process.env.BUILD_MODE === 'invalid') {

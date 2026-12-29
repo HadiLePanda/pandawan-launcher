@@ -12,7 +12,8 @@ const {
 const { verifySignedFile } = require('./lib/minisign-verify.mjs');
 
 const projectRoot = resolve(__dirname, '..');
-const bundleDir = join(projectRoot, 'src-tauri', 'target', 'release', 'bundle');
+const appDir = join(projectRoot, 'src-tauri');
+const bundleDir = resolve(appDir, process.env.CARGO_TARGET_DIR || 'target', 'release', 'bundle');
 const check = spawnSync(process.execPath, [join(__dirname, 'check-updater-keys.cjs')], {
   stdio: 'inherit',
 });
@@ -21,7 +22,7 @@ if (check.status !== 0) process.exit(check.status ?? 1);
 const modified = (file) => statSync(file, { bigint: true }).mtimeNs;
 const before = new Map(findSignatureFiles(bundleDir).map((file) => [file, modified(file)]));
 const build = runTauriCli(projectRoot, ['build'], {
-  cwd: join(projectRoot, 'src-tauri'),
+  cwd: appDir,
   stdio: 'inherit',
   env: {
     ...process.env,
