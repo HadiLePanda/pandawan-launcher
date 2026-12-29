@@ -36,6 +36,7 @@ beforeAll(() => {
   for (const file of [
     'scripts/lib',
     'scripts/check-updater-keys.cjs',
+    'scripts/build-signed.cjs',
     'node_modules/semver',
     'scripts/generate-manifest.py',
     'scripts/publish-game.mjs',
@@ -96,6 +97,51 @@ it('checks the signing key against the pinned public key in a path with spaces',
     expect(check).toThrow(/does not match updater.pub/);
   } finally {
     cpSync(key + '.pub', pub);
+    writeFileSync(local(config), original);
+  }
+}, 30000);
+
+it('rejects stale or invalid updater signatures after a local build', () => {
+  const config = 'src-tauri/tauri.conf.json';
+  const original = read(config);
+  const entry = tauriCliPath(root);
+  const shim = readFileSync(entry, 'utf8');
+  const bundle = local('src-tauri/target/release/bundle');
+  mkdirSync(bundle, { recursive: true });
+  writeFileSync(path.join(bundle, 'old.sig'), 'stale');
+  const build = (mode: string) =>
+    execFileSync(process.execPath, ['scripts/build-signed.cjs'], {
+      cwd: root,
+      env: { ...env, BUILD_MODE: mode },
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
+  try {
+    const settings = JSON.parse(original);
+    settings.plugins.updater.pubkey = readFileSync(pub, 'utf8').trim();
+    writeFileSync(local(config), JSON.stringify(settings));
+    writeFileSync(
+      entry,
+      `
+      if (process.argv[2] === 'build') {
+        if (process.env.BUILD_MODE === 'empty') process.exit(0);
+        const file = 'target/release/bundle/' + process.env.BUILD_MODE;
+        const fs = require('node:fs');
+        fs.writeFileSync(file, 'fixture');
+        if (process.env.BUILD_MODE === 'invalid') {
+          fs.writeFileSync(file + '.sig', 'invalid');
+          process.exit(0);
+        }
+        process.argv.splice(2, 1, 'signer', 'sign', file);
+      }
+      ${shim}
+    `
+    );
+    expect(() => build('empty')).toThrow(/produced no updater signatures/);
+    expect(() => build('invalid')).toThrow(/Invalid updater signature/);
+    expect(build('valid')).toContain('Verified ');
+  } finally {
+    writeFileSync(entry, shim);
     writeFileSync(local(config), original);
   }
 }, 30000);
