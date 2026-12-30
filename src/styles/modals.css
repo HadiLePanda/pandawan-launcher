@@ -189,17 +189,25 @@
   justify-content: flex-end;
 }
 
+.setting-item:has(.install-path-row) .setting-header {
+  align-self: flex-start;
+  min-height: 2.5rem;
+}
+
 .install-path-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);
   width: 100%;
   min-width: 0;
 }
 
+.install-path-row > :last-child {
+  justify-self: end;
+}
+
 .install-path-row .install-path-box {
-  grid-column: 1 / -1;
   min-width: 0;
   /* One line cut with an ellipsis, not scrolled and not wrapped: the full path is
      in the tooltip and one click from the copy button, and a scrollbar under a

@@ -206,10 +206,14 @@ it('underlines the active section and keeps the production game strip spacing', 
     expect(values.get(selector + '/width')).toBe('var(--library-width)');
 });
 
-it('keeps the folder actions in the first column and the path across both', () => {
+it('aligns the folder label with the path and keeps Browse beside it', () => {
   const css = readFileSync(path.join(stylesDir, 'modals.css'), 'utf8');
-  expect(css).toMatch(/\.install-path-row \{[^}]*grid-template-columns: 1fr auto/);
-  expect(css).toMatch(/\.install-path-box \{[^}]*grid-column: 1 \/ -1/);
+  expect(css).toContain('grid-template-columns: minmax(0, 1fr) auto');
+  expect(css).toMatch(/:has\(\.install-path-row\) \.setting-header \{[^}]*align-self: flex-start/);
+  const settings = readFileSync(path.join(stylesDir, '../components/Settings.tsx'), 'utf8');
+  expect(settings).toMatch(
+    /className="install-path-box"[^]*?<\/div>\s*<button onClick=\{handleBrowse\}/
+  );
 });
 
 it('keeps white Play text readable on both green backgrounds', () => {

@@ -304,11 +304,12 @@ function GeneralSettings({ settings, onChange }: TabProps) {
         description={t('settings.general.installLocation.description')}
       >
         <div className="install-path-row">
-          {/* One line that scrolls rather than wraps: a wrapped path grew the
-                row and pushed the controls out of the panel. */}
           <div className="install-path-box" title={resolvedPath}>
             {resolvedPath}
           </div>
+          <button onClick={handleBrowse} className="btn btn-secondary btn-sm">
+            {t('settings.general.installLocation.browse')}
+          </button>
           <div className="cluster cluster-sm">
             {/* These act on the folder in use, which exists even on the default,
                 so they are available either way. */}
@@ -327,9 +328,6 @@ function GeneralSettings({ settings, onChange }: TabProps) {
               aria-label={t('settings.general.installLocation.copyPath')}
             >
               {copied ? <Check className="w-4 h-4 text-action" /> : <Copy className="w-4 h-4" />}
-            </button>
-            <button onClick={handleBrowse} className="btn btn-secondary btn-sm">
-              {t('settings.general.installLocation.browse')}
             </button>
           </div>
           {usingDefault && (
