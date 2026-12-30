@@ -168,8 +168,6 @@
   --border-selection: rgba(244, 244, 245, 0.6);
   --border-accent: rgba(59, 130, 246, 0.32);
   --border-action: rgba(34, 197, 94, 0.32);
-  --bg-gradient: none;
-
   --status-ok: #34d399;
   --status-warn: #fbbf24;
   --status-bad: #f87171;
@@ -235,37 +233,37 @@
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Pandawan Corp — Light Mode: Silver */
+/* Light mode: satin graphite */
 .light {
   color-scheme: light;
   --header-top: #cdd8e4;
-  --header-bottom: #b7c5d5;
+  --header-bottom: #b9c3cf;
   --header-accent: var(--blue);
-  --canvas-default: #d6dfe9;
-  --canvas-light: #c1cfdd;
-  --canvas-elevated: #c9d5e1;
-  --surface-default: #edf2f8;
-  --surface-light: #e4ebf4;
-  --surface-hover: #c4d4e6;
-  --surface-elevated: #f1f5fa;
-  --ink-default: #102034;
-  --ink-muted: #31435b;
-  --ink-dim: #3b4c60;
-  --ink-subtle: #3e5064;
+  --canvas-default: #bec2c8;
+  --canvas-light: #aeb4bb;
+  --canvas-elevated: #c9cdd2;
+  --surface-default: #d8dbdf;
+  --surface-light: #e1e4e8;
+  --surface-hover: #b2bac4;
+  --surface-elevated: #e4e7eb;
+  --ink-default: #14171c;
+  --ink-muted: #323841;
+  --ink-dim: #3a414b;
+  --ink-subtle: #3d434b;
 
   /* Primary Action — Green */
-  --action: #065b37;
-  --action-hover: #00482b;
-  --action-light: #065b37;
+  --action: #00492a;
+  --action-hover: #003d23;
+  --action-light: #00492a;
   --action-muted: rgba(22, 163, 74, 0.12);
   --action-glow: rgba(22, 163, 74, 0.22);
 
   /* Secondary — Blue */
-  --blue: #113f87;
-  --blue-hover: #0d3271;
+  --blue: #093a77;
+  --blue-hover: #072e5e;
   --blue-muted: rgba(37, 99, 235, 0.12);
 
-  --selection: #172231;
+  --selection: #1b2026;
 
   /* Legacy accent aliases — re-pointed at the blue palette */
   --accent: var(--blue);
@@ -275,31 +273,36 @@
   --accent-glow: rgba(37, 99, 235, 0.22);
 
   /* Tech / Structure — Cool Steel */
-  --silver: #3e5064;
+  --silver: #3d434b;
   --silver-muted: rgba(110, 116, 128, 0.12);
   --silver-glow: rgba(110, 116, 128, 0.14);
 
   /* Shadow — cool steel */
-  --shadow: #263648;
+  --shadow: #22262c;
   --shadow-muted: rgba(38, 54, 72, 0.1);
 
   /* Semantic — Ember Red */
-  --ember: #991d30;
+  --ember: #861626;
   --ember-muted: rgba(220, 38, 38, 0.1);
 
-  --border-default: #10203438;
-  --border-strong: #10203473;
-  --border-selection: rgba(23, 34, 49, 0.6);
-  --border-accent: #113f8799;
-  --border-action: #065b3799;
-  --bg-gradient: none;
+  --border-default: #14171c33;
+  --border-strong: #14171c73;
+  --border-selection: #14171c99;
+  --border-accent: #093a7799;
+  --border-action: #00492a99;
+  --panel-finish: linear-gradient(165deg, #ffffff24, transparent 50%, #171c2307);
+  --panel-shadow: inset 0 1px #ffffff66, 0 1px 2px #14171c26;
 
-  --status-ok: #065b37;
-  --status-warn: #793a00;
-  --status-bad: #991d30;
+  --status-ok: #00492a;
+  --status-warn: #693400;
+  --status-bad: #861626;
   --status-ok-muted: rgba(5, 150, 105, 0.1);
   --status-warn-muted: rgba(180, 83, 9, 0.1);
   --status-bad-muted: rgba(220, 38, 38, 0.1);
+}
+
+.light body {
+  background-image: linear-gradient(transparent 32%, #2429330d);
 }
 
 .light .toggle {

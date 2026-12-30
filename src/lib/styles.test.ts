@@ -327,6 +327,12 @@ it('keeps light theme text readable across canvas, cards, navigation and hover s
       colors.set(prop, 0.2126 * r! + 0.7152 * g! + 0.0722 * b!);
     });
   });
+  // Keep the library rail, canvas and cards distinct without returning to white.
+  const canvas = colors.get('--canvas-default')!;
+  const card = colors.get('--surface-default')!;
+  expect(canvas).toBeGreaterThan(colors.get('--canvas-light')!);
+  expect(card - canvas).toBeGreaterThan(0.12);
+  expect(card).toBeLessThan(0.8);
   for (const bg of [
     'canvas-default',
     'canvas-light',

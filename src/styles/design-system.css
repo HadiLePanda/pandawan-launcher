@@ -174,7 +174,14 @@ Component Design System
 
 .window-control-close:hover {
   color: white;
-  background: var(--status-error);
+  background: var(--status-bad);
+}
+
+/* Light panels share one finish across the library, feed and transfers. */
+.light
+  :is(.news-card, .game-detail-news-card, .game-card, .download-row, .game-detail-action-panel) {
+  background-image: var(--panel-finish);
+  box-shadow: var(--panel-shadow);
 }
 
 /* ----- App top bar ----- */
