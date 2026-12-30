@@ -46,6 +46,7 @@ export const CATALOG_GAME_FIELDS = [
   'genre',
   'iconUrl',
   'bannerUrl',
+  'newsImageUrl',
   'screenshots',
   'supportedPlatforms',
   'availableChannels',

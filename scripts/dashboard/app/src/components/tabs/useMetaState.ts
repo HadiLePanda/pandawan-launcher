@@ -34,6 +34,7 @@ import type { DiffRow } from '@components/DiffReview';
 /** Image fields and the payload key the server reads each from. */
 export const IMAGE_INPUTS = {
   'icon-url': 'iconFile',
+  'news-image-url': 'newsImageFile',
   'banner-url': 'bannerFile',
 } as const;
 

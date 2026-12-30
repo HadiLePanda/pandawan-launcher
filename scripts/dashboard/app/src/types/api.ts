@@ -83,6 +83,7 @@ export interface CatalogEntry {
   developer?: string | null;
   genre?: string[];
   iconUrl?: string | null;
+  newsImageUrl?: string | null;
   bannerUrl?: string | null;
   screenshots?: string[];
   supportedPlatforms?: string[];

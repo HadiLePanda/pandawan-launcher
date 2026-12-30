@@ -95,10 +95,14 @@ describe('game page', () => {
     expect(html).toContain('3 June 2026');
     expect(html).not.toContain('Release');
   });
-  it('uses article art first and a game screenshot instead of repeating the hero', () => {
+  it('uses article art first and the project news default instead of repeating the hero', () => {
     const game = {
       ...installed,
-      info: { ...installed.info, screenshots: ['banner.png', 'shot.png'] },
+      info: {
+        ...installed.info,
+        newsImageUrl: 'default.png',
+        screenshots: ['banner.png', 'shot.png'],
+      },
     };
     const item = { id: '1', gameId: 'demo', title: 'Update', excerpt: '', date: '2026-06-03' };
     const rail = (imageUrl?: string) =>
@@ -106,7 +110,8 @@ describe('game page', () => {
     expect(rail('update.png')).toContain('update.png');
     expect(rail('update.png')).not.toContain('shot.png');
     for (const image of [undefined, 'banner.png', '/placeholder-banner.svg']) {
-      expect(rail(image)).toContain('shot.png');
+      expect(rail(image)).toContain('default.png');
+      expect(rail(image)).not.toContain('shot.png');
     }
   });
   it('keeps game news accessible without repeating the banner', () => {

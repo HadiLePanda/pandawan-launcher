@@ -76,7 +76,7 @@ const SUGGESTIONS: Record<string, string[]> = {
  * Identity, so a field added to the server contract lands in Identity without a
  * client change rather than disappearing from the form.
  */
-const MEDIA_FLAGS = new Set(['icon-url', 'banner-url', 'screenshots']);
+const MEDIA_FLAGS = new Set(['icon-url', 'banner-url', 'news-image-url', 'screenshots']);
 
 /** The presentational spec FieldControl renders from, straight off the served contract. */
 function specFor(spec: MetaFieldSpec): FieldSpec {

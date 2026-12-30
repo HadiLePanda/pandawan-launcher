@@ -30,6 +30,7 @@ export const FIELDS = [
   { flag: 'genre', catalog: 'genre', manifest: null, label: 'Genres', list: true },
   { flag: 'icon-url', catalog: 'iconUrl', manifest: 'icon_url', label: 'Icon URL' },
   { flag: 'banner-url', catalog: 'bannerUrl', manifest: 'banner_url', label: 'Banner URL' },
+  { flag: 'news-image-url', catalog: 'newsImageUrl', manifest: null, label: 'Default news image' },
   { flag: 'screenshots', catalog: 'screenshots', manifest: null, label: 'Screenshots', list: true },
   {
     flag: 'supported-platforms',
@@ -50,6 +51,7 @@ export const FIELDS = [
 /** The fields the dashboard offers a file picker for, keyed by their flag. */
 export const IMAGE_FIELDS = {
   'icon-url': { flag: 'icon-file', objectName: 'icon.png' },
+  'news-image-url': { flag: 'news-image-file', objectName: 'news.png' },
   'banner-url': { flag: 'banner-file', objectName: 'banner.png' },
 };
 

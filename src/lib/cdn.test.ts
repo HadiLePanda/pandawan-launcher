@@ -12,6 +12,13 @@ import { startCatalogPoll, CATALOG_POLL_MS } from './cdn';
 import type { GameManifest } from '@/types';
 
 describe('resolveNewsImage', () => {
+  it('prefers article art then project news art over the game banner', () => {
+    const game = { newsImageUrl: '/default.png', bannerUrl: '/banner.png' };
+    expect(resolveNewsImage({ imageUrl: '/post.png' }, game)).toBe(CDN_ORIGIN + '/post.png');
+    expect(resolveNewsImage({ imageUrl: '/placeholder-banner.svg' }, game)).toBe(
+      CDN_ORIGIN + '/default.png'
+    );
+  });
   it('prefers the item own image', () => {
     expect(resolveNewsImage({ imageUrl: '/news/hero.png' })).toBe(`${CDN_ORIGIN}/news/hero.png`);
   });

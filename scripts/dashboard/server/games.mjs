@@ -268,6 +268,7 @@ export function gamesRoutes({
       for (const [flag, key] of [
         ['icon-file', 'iconFile'],
         ['banner-file', 'bannerFile'],
+        ['news-image-file', 'newsImageFile'],
       ]) {
         const file = payload[key];
         if (typeof file !== 'string' || !file.trim()) continue;

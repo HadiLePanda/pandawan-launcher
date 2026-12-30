@@ -223,7 +223,7 @@ export function GamePage({
   const gameNews = news.filter((item) => item.gameId === game.info.id);
   const hasGameNews = gameNews.length > 0;
   const banner = resolveCdnUrl(game.info.bannerUrl);
-  const preview = game.info.screenshots.find((shot) => resolveCdnUrl(shot) !== banner);
+  const preview = game.info.newsImageUrl;
 
   /**
    * Why this game cannot be installed, as one sentence naming the platforms that

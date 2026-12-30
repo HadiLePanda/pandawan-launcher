@@ -47,6 +47,7 @@ import { useArtworkObjects } from './useArtworkObjects';
  */
 const FIELD_LABEL: Record<string, string> = {
   'icon-url': 'Icon URL',
+  'news-image-url': 'Default news image',
   'banner-url': 'Banner URL',
 };
 

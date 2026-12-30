@@ -175,6 +175,7 @@ export interface GameInfo {
   developer: string;
   genre: string[];
   iconUrl: string;
+  newsImageUrl?: string;
   bannerUrl: string;
   screenshots: string[];
   version: string;
@@ -219,6 +220,7 @@ export interface CatalogGameEntry {
   developer?: string;
   genre?: string[];
   iconUrl?: string;
+  newsImageUrl?: string;
   bannerUrl?: string;
   screenshots?: string[];
   supportedPlatforms?: string[];

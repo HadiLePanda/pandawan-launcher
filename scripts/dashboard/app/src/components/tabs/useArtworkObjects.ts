@@ -4,7 +4,7 @@ import { apiGet } from '@lib/api';
 import type { ArtworkObject, ArtworkPayload, MetaPayload } from '@/types/api';
 
 /** The image fields, because the listing is marked against all of them at once. */
-const IMAGE_FLAGS = ['icon-url', 'banner-url'] as const;
+const IMAGE_FLAGS = ['icon-url', 'banner-url', 'news-image-url'] as const;
 
 export interface ArtworkListing {
   objects: ArtworkObject[];
