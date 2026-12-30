@@ -6,8 +6,8 @@
 .games-bar {
   --selected-tab: color-mix(in srgb, var(--ink-default) 12%, var(--surface-default));
   display: flex;
-  height: 66px;
-  padding: 11px 12px 0;
+  height: 56px;
+  padding: 6px 12px 0;
   background: var(--surface-default);
   border-bottom: 4px solid var(--selected-tab);
   flex-shrink: 0;
