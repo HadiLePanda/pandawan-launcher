@@ -49,6 +49,7 @@ import { savedPhrase } from '@lib/format';
 import { fileToBase64 } from '@lib/artwork';
 import { useSession } from '@store/session';
 import type { CatalogResponse, StagedFile } from '@/types/api';
+import { newsChanges } from '../lib/newsChanges';
 import { Thumb } from './Thumb';
 import { cx } from './cx';
 import { Badge, Button, Card, EmptyState, ErrorNote, Spinner, TextArea, TextInput } from './ui';
@@ -488,7 +489,7 @@ function NewsForm({
   }, [isNew]);
 
   const isDirty = (flag: string): boolean => {
-    if (!(flag in original)) return false;
+    if (isNew && flag === 'game-id') return false;
     return (values[flag] ?? '').trim() !== String(original[flag] ?? '').trim();
   };
 
@@ -498,9 +499,9 @@ function NewsForm({
   const gameBanner = gameArt[String(values['game-id'] ?? '').trim()] ?? '';
   const changed = fields.filter((field) => isDirty(field.flag)).map((field) => field.flag);
 
-  function persistDraft() {
+  function persistDraft(next = values) {
     if (!fields.length) return;
-    if (!changed.length && !imagePath) {
+    if (!Object.keys(newsChanges(fields, next, original)).length) {
       clearDraft(draftKey);
       setDraft(null);
       return;
@@ -509,7 +510,7 @@ function NewsForm({
       savedAt: Date.now(),
       target: item?.label ?? 'a new item',
       itemId: item?.id ?? 'new',
-      values,
+      values: next,
     };
     saveDraft(draftKey, {
       target: envelope.target,
@@ -553,17 +554,7 @@ function NewsForm({
       id: isNew ? '' : (item?.id ?? ''),
     };
 
-    for (const field of fields) {
-      // An update sends only what changed. A create sends everything, because
-      // nothing exists yet and an absent field would simply not be written.
-      if (!isNew && !isDirty(field.flag) && field.flag !== 'image-url') continue;
-      payload[field.flag] = String(values[field.flag] ?? '').trim();
-    }
-    // A chosen file supersedes the URL: the publisher uploads the file and
-    // rewrites the URL itself, so sending the unchanged one would report a change
-    // the operator never made.
-    if (imagePath && (isNew || isDirty('image-url'))) payload.imageFile = imagePath;
-
+    Object.assign(payload, newsChanges(fields, values, isNew ? null : original));
     await run(
       payload,
       `${isNew ? 'Create' : 'Publish'} "${title}"? Players will see it immediately.`
@@ -644,7 +635,7 @@ function NewsForm({
                     onChange={(next) => {
                       setValues({ ...values, category: next });
                     }}
-                    onBlur={persistDraft}
+                    onBlur={() => persistDraft()}
                   />
                 ) : field.long ? (
                   <TextArea
@@ -654,7 +645,7 @@ function NewsForm({
                     onChange={(event) => {
                       setValues({ ...values, [field.flag]: event.target.value });
                     }}
-                    onBlur={persistDraft}
+                    onBlur={() => persistDraft()}
                     className={dirty ? 'border-action' : undefined}
                   />
                 ) : (
@@ -665,7 +656,7 @@ function NewsForm({
                     onChange={(event) => {
                       setValues({ ...values, [field.flag]: event.target.value });
                     }}
-                    onBlur={persistDraft}
+                    onBlur={() => persistDraft()}
                     className={cx(
                       dirty && 'border-action',
                       field.flag === 'image-url' && 'font-mono text-xs'
@@ -696,14 +687,16 @@ function NewsForm({
                   status={imageStatus}
                   setStatus={setImageStatus}
                   onStaged={(localPath) => {
-                    setValues({ ...values, [IMAGE_INPUT]: localPath });
+                    const next = { ...values, [IMAGE_INPUT]: localPath };
+                    setValues(next);
                     setImageStatus('ready - the file uploads on publish');
-                    persistDraft();
+                    persistDraft(next);
                   }}
                   onClearFile={() => {
                     const next = { ...values };
                     delete next[IMAGE_INPUT];
                     setValues(next);
+                    persistDraft(next);
                     setImageStatus('');
                   }}
                 />
