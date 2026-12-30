@@ -1,23 +1,26 @@
 import type { NewsItem } from '@/types';
 import { fetchRemoteText } from './catalog-service';
 import { CdnUrl } from './cdn';
-import { fetchCachedText } from './http-cache';
+import { fetchCachedText, lastReadSource } from './http-cache';
 import { logger } from './logger';
 
 export interface NewsFeed {
   items: NewsItem[];
 }
 
-export async function loadNews(): Promise<NewsItem[]> {
+export async function loadNews(): Promise<NewsFeed & { unavailable: boolean }> {
   try {
     const body = await fetchCachedText(CdnUrl.news(), async (url) => {
       const feed = validateNewsFeed(JSON.parse(await fetchRemoteText(url)));
       return JSON.stringify(feed);
     });
-    return validateNewsFeed(JSON.parse(body)).items;
+    return {
+      ...validateNewsFeed(JSON.parse(body)),
+      unavailable: lastReadSource(CdnUrl.news()) === 'stale',
+    };
   } catch (err) {
     logger.warn('Remote news feed unavailable, using bundled copy', { error: String(err) });
-    return loadEmbeddedNews();
+    return { items: await loadEmbeddedNews(), unavailable: true };
   }
 }
 

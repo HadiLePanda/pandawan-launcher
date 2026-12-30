@@ -92,6 +92,7 @@
     "emptyTitle": "No Games Yet"
   },
   "news": {
+    "unavailable": "News is temporarily unavailable",
     "launcher": "Pandawan Launcher",
     "backToNews": "Back to news",
     "emptyDescription": "Game updates and announcements will appear here.",

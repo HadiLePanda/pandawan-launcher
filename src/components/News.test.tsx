@@ -4,6 +4,11 @@ import '@/lib/i18n';
 import { News, NewsList } from './News';
 import { NewsArticleView } from './NewsArticleView';
 import { formatNewsDate } from '@/lib/utils';
+const feed = vi.hoisted(() => ({ newsUnavailable: false, loadNews: vi.fn() }));
+vi.mock('@/lib/store', () => ({
+  useLauncherStore: (selector: (state: typeof feed) => unknown) => selector(feed),
+}));
+
 const item = { id: 'test', title: 'Announcement', excerpt: 'Hello', date: '2026-06-03' };
 it('labels launcher announcements and leaves the branded backdrop visible', () => {
   const html = renderToStaticMarkup(
@@ -58,4 +63,16 @@ it('reserves the same trailing artwork column for illustrated and text news', ()
   for (const row of rows) expect(row).toMatch(/class="news-body".*class="news-thumb"/);
   expect(rows[0]).toContain('<img');
   expect(rows[1]).not.toContain('<img');
+});
+
+it('offers retry instead of an empty feed when offline', () => {
+  feed.newsUnavailable = true;
+  try {
+    const html = renderToStaticMarkup(<News news={[]} games={[]} onSelectArticle={vi.fn()} />);
+    expect(html).toContain('temporarily unavailable');
+    expect(html).toContain('Retry');
+    expect(html).not.toContain('No posts yet');
+  } finally {
+    feed.newsUnavailable = false;
+  }
 });

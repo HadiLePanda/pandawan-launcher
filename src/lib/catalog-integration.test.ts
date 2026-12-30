@@ -173,7 +173,7 @@ describe('catalog integration over HTTP', () => {
     const { loadNews } = await import('./news-service');
     const [library, news] = await Promise.all([loadCatalog(), loadNews()]);
     expect(library.games.map((game) => game.id)).toEqual(['fixture-game']);
-    expect(news.map((item) => item.id)).toEqual(['update']);
+    expect(news.items.map((item) => item.id)).toEqual(['update']);
     expect(requests.filter((path) => path.startsWith('/games/')).sort()).toEqual([
       '/games/fixture-game/alpha/0.1.0-alpha.1/manifest.json',
       '/games/fixture-game/alpha/0.1.0-alpha.1/manifest.json.sig',
@@ -192,7 +192,7 @@ describe('catalog integration over HTTP', () => {
     const [online, posts] = await startup();
     expect(online.source).toBe('remote');
     expect(online.games[0]?.isAvailableOnThisPlatform).toBe(true);
-    expect(posts).toHaveLength(1);
+    expect(posts.items).toHaveLength(1);
 
     vi.resetModules();
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -211,7 +211,7 @@ describe('catalog integration over HTTP', () => {
         sizeBytes: 1024,
       },
     ]);
-    expect(news).toEqual(posts);
+    expect(news).toEqual({ ...posts, unavailable: true });
     expect(offlineFetch).toHaveBeenCalledWith(origin + '/launcher/news.json');
     expect(offlineFetch).not.toHaveBeenCalledWith('/news.json');
   });

@@ -75,11 +75,11 @@ describe('http cache', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce('{}')
       .mockResolvedValueOnce('{"items":[]}');
-    expect(await loadNews()).toEqual(items);
+    expect(await loadNews()).toEqual({ items, unavailable: false });
     vi.advanceTimersByTime(3600001);
-    expect(await loadNews()).toEqual(items);
-    expect(await loadNews()).toEqual(items);
-    expect(await loadNews()).toEqual([]);
+    expect(await loadNews()).toEqual({ items, unavailable: true });
+    expect(await loadNews()).toEqual({ items, unavailable: true });
+    expect(await loadNews()).toEqual({ items: [], unavailable: false });
     expect(fetchRemoteText).toHaveBeenCalledTimes(4);
   });
 

@@ -57,6 +57,7 @@ interface LauncherState {
   pendingUninstalls: number;
   games: Game[];
   news: NewsItem[];
+  newsUnavailable: boolean;
   error: string | null;
   activeDownloads: Map<string, DownloadProgressSnapshot>;
   /** Transfers that finished this session, newest last. Dismissed by the X. */
@@ -122,6 +123,7 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
   pendingUninstalls: 0,
   games: [],
   news: [],
+  newsUnavailable: false,
   error: null,
   activeDownloads: new Map(),
   finishedDownloads: [],
@@ -315,9 +317,10 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
 
   loadNews: async () => {
     try {
-      const news = await newsService.loadNews();
-      set({ news });
+      const { items, unavailable } = await newsService.loadNews();
+      set({ news: items, newsUnavailable: unavailable });
     } catch (err) {
+      set({ newsUnavailable: true });
       logger.warn('Failed to load news', { error: String(err) });
     }
   },

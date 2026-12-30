@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useLauncherStore } from '@/lib/store';
 import { formatNewsDate } from '@/lib/utils';
 
 import { NEWS_PLACEHOLDER, resolveNewsImage } from '@/lib/cdn';
@@ -22,6 +23,17 @@ export function News({ news, games, onSelectArticle }: NewsProps) {
 }
 export function NewsEmpty() {
   const { t } = useTranslation();
+  const unavailable = useLauncherStore((state) => state.newsUnavailable);
+  const retry = useLauncherStore((state) => state.loadNews);
+  if (unavailable)
+    return (
+      <div className="news-empty flex items-center justify-between gap-3">
+        <strong>{t('news.unavailable')}</strong>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => void retry()}>
+          {t('common.retry')}
+        </button>
+      </div>
+    );
   return (
     <div className="news-empty">
       <strong>{t('news.emptyTitle')}</strong>
