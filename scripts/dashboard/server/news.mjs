@@ -5,31 +5,9 @@ import {
   newsItemToFields,
   uniqueNewsId,
 } from '../../lib/news-fields.mjs';
-import { CDN_FETCH_TIMEOUT_MS, readJson, JSON_REFUSED } from './http.mjs';
+import { readNewsFeed } from '../../lib/news-art.mjs';
+import { readJson, JSON_REFUSED } from './http.mjs';
 export function newsRoutes({ sendRead, cdnOrigin, resolveStagedArtwork, runScript }) {
-  async function readNewsFeed(cdnOrigin) {
-    const res = await fetch(`${cdnOrigin}/launcher/news.json`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(CDN_FETCH_TIMEOUT_MS),
-    });
-    if (res.status === 404) return { items: [] };
-    const text = await res.text();
-    if (!text.trim()) return { items: [] };
-
-    let feed;
-    try {
-      feed = JSON.parse(text);
-    } catch {
-      throw new Error(
-        'The published news.json is not valid JSON. Fix or remove it on the bucket before editing.'
-      );
-    }
-    if (!Array.isArray(feed.items)) {
-      throw new Error('The published news.json has no items array.');
-    }
-    return feed;
-  }
-
   // A blank title still has to be identifiable; a list of empty rows is when the
   // operator most needs to tell items apart.
   function newsItemLabelFor(item) {
@@ -39,7 +17,7 @@ export function newsRoutes({ sendRead, cdnOrigin, resolveStagedArtwork, runScrip
   return {
     'GET /api/news': async (req, res, url) => {
       return sendRead(res, url, async () => {
-        const feed = await readNewsFeed(cdnOrigin);
+        const feed = await readNewsFeed(`${cdnOrigin}/launcher/news.json`);
         // Normalised into the contract's field names here, not in the browser, so
         // the form renders one shape whatever the document holds.
         const items = (feed.items ?? []).map((item) => ({
@@ -95,7 +73,7 @@ export function newsRoutes({ sendRead, cdnOrigin, resolveStagedArtwork, runScrip
         if (!id) {
           let feed;
           try {
-            feed = await readNewsFeed(cdnOrigin);
+            feed = await readNewsFeed(`${cdnOrigin}/launcher/news.json`);
           } catch (err) {
             res.writeHead(409, { 'content-type': 'text/plain' });
             res.end(String(err));

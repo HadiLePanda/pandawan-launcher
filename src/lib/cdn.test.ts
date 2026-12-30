@@ -20,6 +20,11 @@ it('centres older news and preserves top and bottom crops', () => {
 });
 
 describe('resolveNewsImage', () => {
+  it('keeps a published fallback after a new default is set', () => {
+    expect(resolveNewsImage({ imageUrl: NEWS_PLACEHOLDER }, { newsImageUrl: '/new.png' })).toBe(
+      NEWS_PLACEHOLDER
+    );
+  });
   it('prefers article art then project news art over the game banner', () => {
     const game = { newsImageUrl: '/default.png', bannerUrl: '/banner.png' };
     expect(resolveNewsImage({ imageUrl: '/post.png' }, game)).toBe(CDN_ORIGIN + '/post.png');

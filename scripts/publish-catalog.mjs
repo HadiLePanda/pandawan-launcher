@@ -35,7 +35,7 @@ import { fileURLToPath } from 'node:url';
 import { fail, NO_CACHE, repoRoot, r2Config, S3, upload } from './lib/r2.mjs';
 import { CATALOG_KEY, cdnUrl } from './lib/r2-keys.mjs';
 import { parseArgs } from './lib/args.mjs';
-import { fetchOptionalJson } from './lib/game-metadata.mjs';
+import { changedNewsImages, readNewsFeed, pinNewsImages } from './lib/news-art.mjs';
 import { mergeCatalog, remoteCatalogRefusal, validateCatalog } from './lib/catalog-merge.mjs';
 import { checkReleaseKey } from './lib/manifest-sign.mjs';
 import { signAndUploadDocument } from './lib/signed-upload.mjs';
@@ -253,7 +253,15 @@ export async function publishCatalog(argv = []) {
       fail(`${newsPath} is not valid JSON: ${err.message}`);
     }
 
-    const publishedNews = await fetchOptionalJson(newsUrl);
+    const publishedNews = await readNewsFeed(newsUrl);
+    const changedImages = changedNewsImages(publishedNews, localNews);
+    if (changedImages.length && !args['force-news']) {
+      fail(
+        'Catalog upload would replace published news artwork for ' +
+          changedImages.join(', ') +
+          '. Sync public/news.json first.'
+      );
+    }
     const dropped = droppedNewsIds(publishedNews, localNews);
     if (dropped.length > 0 && !args['force-news']) {
       fail(newsRefusal(newsUrl, dropped));
@@ -265,14 +273,22 @@ export async function publishCatalog(argv = []) {
       );
     }
 
+    await pinNewsImages(localNews.items, () => catalog);
     if (dryRun) {
       console.log('\nnews.json: not uploaded (dry run).');
     } else {
-      upload(newsPath, S3.s3Uri(bucket, 'launcher/news.json'), {
-        endpoint,
-        cacheControl: NO_CACHE,
-        contentType: 'application/json',
-      });
+      const stagedNews = path.join(createStaging(), 'catalog-news.json');
+      try {
+        writeFileSync(stagedNews, JSON.stringify(localNews, null, 2) + '\n');
+        upload(stagedNews, S3.s3Uri(bucket, 'launcher/news.json'), {
+          endpoint,
+          cacheControl: NO_CACHE,
+          contentType: 'application/json',
+        });
+        writeFileSync(newsPath, readFileSync(stagedNews));
+      } finally {
+        rmSync(stagedNews, { force: true });
+      }
     }
   }
 

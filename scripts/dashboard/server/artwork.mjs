@@ -4,6 +4,7 @@ import path from 'node:path';
 import { IMMUTABLE, S3, deleteObject, listKeysWithMeta, upload } from '../../lib/r2.mjs';
 import { CHANNELS, FIELDS, IMAGE_FIELDS } from '../../lib/metadata-fields.mjs';
 import { readGameMetadata } from '../../lib/game-metadata.mjs';
+import { readNewsFeed } from '../../lib/news-art.mjs';
 import { NEWS_ART_PREFIX } from '../../lib/news-fields.mjs';
 import {
   artworkObjectName,
@@ -295,6 +296,11 @@ export function artworkRoutes({
         // FIRST; a referenced object is refused with the fields that name it.
         const referencedBy = [];
         const values = [];
+        const feed = await readNewsFeed(`${cdnOrigin}/launcher/news.json`);
+        for (const post of feed.items) {
+          if (post.imageUrl)
+            values.push([`news/${post.id}`, post.imageUrl.trim().split(/[?#]/)[0]]);
+        }
         const [live, local] = await Promise.all([readLiveCatalog(), readLocalCatalog()]);
         for (const doc of [live.catalog, local.catalog]) {
           for (const game of doc?.games ?? []) {
@@ -309,20 +315,22 @@ export function artworkRoutes({
         // games/<id>/<channel>/<name>: the channel's manifest can name the object
         // even when no catalog entry does.
         const [, gameId, channel] = segments;
-        try {
-          const meta = await readGameMetadata(gameId ?? '', channel ?? '', {
-            cdnOrigin,
-            fields: FIELDS,
-          });
-          for (const [flag, field] of Object.entries(meta.fields ?? {})) {
-            const value = field?.value;
-            for (const one of Array.isArray(value) ? value : String(value ?? '').split(',')) {
-              if (String(one).trim()) values.push([flag, String(one)]);
+        if (!isNews) {
+          try {
+            const meta = await readGameMetadata(gameId ?? '', channel ?? '', {
+              cdnOrigin,
+              fields: FIELDS,
+            });
+            for (const [flag, field] of Object.entries(meta.fields ?? {})) {
+              const value = field?.value;
+              for (const one of Array.isArray(value) ? value : String(value ?? '').split(',')) {
+                if (String(one).trim()) values.push([flag, String(one)]);
+              }
             }
+          } catch {
+            // A manifest that cannot be read does not excuse skipping the catalog
+            // check that already ran.
           }
-        } catch {
-          // A manifest that cannot be read does not excuse skipping the catalog
-          // check that already ran.
         }
         for (const [field, value] of values) {
           if (referencesObject(value, object)) referencedBy.push(field);

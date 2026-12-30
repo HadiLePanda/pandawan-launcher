@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 import { fail, IMMUTABLE, NO_CACHE, repoRoot, r2Config, run, S3, upload } from './lib/r2.mjs';
 
+import { readNewsFeed, pinNewsImages } from './lib/news-art.mjs';
+import { CATALOG_KEY, cdnUrl } from './lib/r2-keys.mjs';
 import { first, parseArgs } from './lib/args.mjs';
 import {
   NEWS_ART_PREFIX,
@@ -184,18 +186,7 @@ export async function publishNews(argv) {
 
   // --- Read what is published today ----------------------------------------
 
-  // fetchOptionalJson, not fetchJson: a transient CDN failure must not read as an
-  // empty feed, or a --create would publish a one-item document over every
-  // announcement that is already live.
-  const published = await fetchOptionalJson(newsUrl);
-  const isNewFeed = !published || !Array.isArray(published.items);
-  const feed = isNewFeed ? { items: [] } : published;
-
-  // Unlike publish-metadata.mjs, which refuses to invent a catalog, an absent feed
-  // is legitimate: the first announcement creates the document.
-  if (isNewFeed) {
-    console.log(`\nNo readable feed at ${newsUrl}; one will be created.`);
-  }
+  const feed = await readNewsFeed(newsUrl);
 
   // --- Apply ----------------------------------------------------------------
 
@@ -238,6 +229,8 @@ export async function publishNews(argv) {
     const problem = validateNewsItem(item);
     if (problem) fail(`Refusing to publish: ${problem}.`);
   }
+
+  await pinNewsImages(nextFeed.items, () => fetchOptionalJson(cdnUrl(cdnOrigin, CATALOG_KEY)));
 
   // The launcher ignores updatedAt, but the dashboard reads it to say when the
   // feed last changed, so it is stamped when absent and refreshed on every real

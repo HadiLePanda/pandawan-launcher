@@ -63,6 +63,7 @@ export function resolveNewsImage(
     iconUrl?: string | null;
   } | null
 ): string {
+  if (item.imageUrl === NEWS_PLACEHOLDER) return NEWS_PLACEHOLDER;
   for (const candidate of [
     item.imageUrl,
     gameArt?.newsImageUrl,

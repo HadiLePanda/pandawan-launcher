@@ -12,6 +12,7 @@ import type { GameContextAction } from '@/lib/game-context';
 import type { Game, NewsItem } from '@/types';
 
 function railImage(item: NewsItem, banner: string, preview?: string): string {
+  if (item.imageUrl === NEWS_PLACEHOLDER) return NEWS_PLACEHOLDER;
   const image = resolveNewsImage(item);
   if (image !== NEWS_PLACEHOLDER && image !== banner) return image;
   return resolveCdnUrl(preview) || NEWS_PLACEHOLDER;
