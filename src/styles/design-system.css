@@ -399,10 +399,6 @@ Component Design System
   transform: scale(0.97);
 }
 
-.topbar-btn-wide {
-  min-width: 52px;
-}
-
 .topbar-btn:hover {
   background: var(--surface-hover);
   color: var(--ink-default);

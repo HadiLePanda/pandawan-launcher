@@ -64,6 +64,13 @@ it('shows the download percentage in the header only when known', () => {
         onCatalogRefresh={noop}
       />
     );
+  for (const icon of ['download', 'bell']) {
+    const svg = render(null)
+      .match(/<svg[^>]+>/g)
+      ?.find((tag) => tag.includes('lucide-' + icon));
+    expect(svg).toContain('width="20"');
+    expect(svg).toContain('height="20"');
+  }
   expect(render(62)).toContain('Downloading 62%');
   expect(render(0)).toContain('Downloading 0%');
   expect(render(null)).not.toContain('%');

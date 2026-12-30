@@ -66,7 +66,6 @@ function TopBarButton({
   active,
   downloading,
   expanded,
-  wide,
   variant,
   onClick,
   testId,
@@ -78,7 +77,6 @@ function TopBarButton({
   /** A transfer is running: the button carries a tint, not just a count. */
   downloading?: boolean;
   expanded?: boolean;
-  wide?: boolean;
   variant?: 'notifications';
   onClick?: () => void;
   testId?: string;
@@ -92,8 +90,7 @@ function TopBarButton({
         variant === 'notifications' && 'topbar-btn-notif',
         variant === 'notifications' && active && 'topbar-btn-notif-active',
         downloading && 'topbar-btn-downloading',
-        active && variant !== 'notifications' && 'topbar-btn-active',
-        wide && 'topbar-btn-wide'
+        active && variant !== 'notifications' && 'topbar-btn-active'
       )}
       aria-expanded={expanded}
       aria-haspopup={expanded === undefined ? undefined : 'dialog'}
@@ -388,7 +385,7 @@ export function MainNav({
             matches Settings and Notifications beside it. */}
         <div className="relative">
           <TopBarButton
-            icon={<Download className="w-4 h-4" />}
+            icon={<Download size={20} strokeWidth={1.8} />}
             label={t('topBar.downloads')}
             badge={downloadsBadge}
             active={activeView === 'downloads'}
@@ -413,13 +410,12 @@ export function MainNav({
         </div>
         <div className="relative" ref={menu === 'notifications' ? menuRef : null}>
           <TopBarButton
-            icon={<Bell className="w-4 h-4" />}
+            icon={<Bell size={20} strokeWidth={1.8} />}
             label={t('topBar.notifications')}
             badge={unread}
             active={menu === 'notifications' || activeView === 'notifications'}
             expanded={menu === 'notifications'}
             variant="notifications"
-            wide
             onClick={() => toggle('notifications')}
           />
           {menu === 'notifications' && (
