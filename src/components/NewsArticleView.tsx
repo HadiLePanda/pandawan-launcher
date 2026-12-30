@@ -30,12 +30,10 @@ export function NewsArticleView({
 
   return (
     <div ref={newsScroll} className="h-full overflow-auto news-article-view">
-      <div className="news-article-header">
-        <button type="button" onClick={onBack} className="news-article-header-btn">
-          <ArrowLeft size={16} />
-          {backLabel}
-        </button>
-      </div>
+      <button type="button" onClick={onBack} className="news-article-header-btn">
+        <ArrowLeft size={18} />
+        {backLabel}
+      </button>
       <article className="news-article-body selectable">
         <header className="news-article-intro">
           <div>
@@ -59,7 +57,15 @@ export function NewsArticleView({
         {article.excerpt && article.excerpt.trim() !== article.content?.trim() && (
           <p className="news-article-excerpt">{article.excerpt}</p>
         )}
-        {article.content && <div className="news-article-content">{article.content}</div>}
+        {article.content && (
+          <div className="news-article-content">
+            {article.content
+              .split(/^(##[ \t]+[^\r\n]+)\r?\n?/m)
+              .map((part, index) =>
+                index % 2 ? <h2 key={index}>{part.slice(2).trim()}</h2> : part.trimEnd()
+              )}
+          </div>
+        )}
       </article>
     </div>
   );

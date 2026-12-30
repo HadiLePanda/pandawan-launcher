@@ -305,3 +305,11 @@ it('limits titles and reserves two summary lines in both news card layouts', () 
     /\.news-excerpt,\s*\.game-detail-news-card-excerpt \{[^}]*height: 2lh;[^}]*-webkit-line-clamp: 2;/
   );
 });
+
+it('keeps the article header unboxed and limits only the reading column', () => {
+  const css = readFileSync(path.join(stylesDir, 'game-views.css'), 'utf8');
+  const intro = css.split('.news-article-intro {')[1]?.split('}')[0];
+  expect(intro).toContain('border-bottom: 1px solid var(--border-default)');
+  expect(intro).not.toMatch(/background|border-radius|max-width/);
+  expect(css).toMatch(/\.news-article-content \{[^}]*max-width: 53rem/);
+});

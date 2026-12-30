@@ -114,3 +114,18 @@ it('uses article text for a missing preview and keeps the full article readable'
   expect(list).toContain('<span class="news-excerpt">' + content + '</span>');
   expect(detail).toContain('<div class="news-article-content">' + content + '</div>');
 });
+
+it('renders optional section headings and keeps author text literal', () => {
+  const article = {
+    ...item,
+    content:
+      'First paragraph.\r\n\r\n## Before you play\r\nOne\nTwo\n\n## Feedback\n<script>example</script>',
+  };
+  const html = renderToStaticMarkup(
+    <NewsArticleView article={article} backLabel="Back" onBack={vi.fn()} />
+  );
+  expect(html).toContain(
+    'First paragraph.<h2>Before you play</h2>One\nTwo<h2>Feedback</h2>&lt;script&gt;'
+  );
+  expect(html).not.toContain('news-article-banner');
+});
