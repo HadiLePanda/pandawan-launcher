@@ -9,7 +9,7 @@ import {
   resolveUnavailableGameInfo,
   versionedManifestUrl,
 } from './cdn';
-import { isDevelopmentGame } from './catalog-visibility';
+import { isVisibleGame } from './catalog-visibility';
 import { commands } from './commands';
 import { CommandError, unwrapResult } from './errors';
 import i18n from './i18n';
@@ -191,8 +191,7 @@ export async function loadCatalog(): Promise<ResolvedCatalog> {
 
 function visibleCatalog(value: unknown): GameCatalog {
   validateCatalog(value);
-  if (import.meta.env.DEV) return value;
-  return { ...value, games: value.games.filter((game) => !isDevelopmentGame(game)) };
+  return { ...value, games: value.games.filter(isVisibleGame) };
 }
 
 export async function fetchRemoteCatalog(url: string): Promise<GameCatalog> {

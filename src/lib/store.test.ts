@@ -258,8 +258,9 @@ describe('store loadGames update checks', () => {
     });
   });
 
-  it('keeps local test game records out of the production library', async () => {
-    vi.stubEnv('DEV', false);
+  it.each([true, false])('hides local test games by default (dev=%s)', async (dev) => {
+    vi.stubEnv('DEV', dev);
+    vi.stubEnv('VITE_SHOW_TEST_GAMES', undefined);
     try {
       vi.mocked(loadInstalledGames).mockResolvedValueOnce([
         makeInstallation(),

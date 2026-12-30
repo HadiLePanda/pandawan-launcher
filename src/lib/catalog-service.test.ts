@@ -141,10 +141,15 @@ describe('catalog-service', () => {
     }));
   });
 
-  it.each([false, true])(
-    'filters development games before resolving any manifest (dev=%s)',
-    async (dev) => {
+  it.each([
+    [false, 'true'],
+    [true, 'false'],
+    [true, 'true'],
+  ] as const)(
+    'only resolves internal games in opted-in dev sessions (dev=%s, show=%s)',
+    async (dev, show) => {
       vi.stubEnv('DEV', dev);
+      vi.stubEnv('VITE_SHOW_TEST_GAMES', show);
       const catalog = makeCatalog({
         games: [
           { id: 'pandawan-test-game' },
@@ -152,7 +157,7 @@ describe('catalog-service', () => {
           { id: 'public', channel: 'alpha' },
         ],
       });
-      const ids = dev ? ['pandawan-test-game', 'fixture', 'public'] : ['public'];
+      const ids = dev && show === 'true' ? ['pandawan-test-game', 'fixture', 'public'] : ['public'];
       (commands.fetchRemoteText as Mock).mockImplementation(() => okBody(catalog));
       (readTextFile as Mock).mockResolvedValue(JSON.stringify(catalog));
       (globalThis.fetch as Mock).mockResolvedValue(okResponse(catalog));

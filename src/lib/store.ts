@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { isDevelopmentGame } from './catalog-visibility';
+import { isVisibleGame } from './catalog-visibility';
 import type { GameManifest, Game, GameInstallation, LauncherSettings, NewsItem } from '@/types';
 import * as catalogService from './catalog-service';
 import * as newsService from './news-service';
@@ -496,7 +496,7 @@ function mergeInstallations(games: Game[], installations: GameInstallation[]): G
   const existingIds = new Set(gamesWithInstalls.map((g) => g.info.id));
   const newGames: Game[] = installations
     .filter((i) => !existingIds.has(i.game_id))
-    .filter((i) => import.meta.env.DEV || !isDevelopmentGame({ id: i.game_id }))
+    .filter((i) => isVisibleGame({ id: i.game_id }))
     .map((i) => ({
       info: {
         id: i.game_id,
