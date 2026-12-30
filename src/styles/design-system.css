@@ -226,6 +226,10 @@ Component Design System
   background: color-mix(in oklab, var(--ember) 55%, transparent);
 }
 
+.light .titlebar-refresh-btn:hover {
+  background: var(--ember);
+}
+
 .titlebar-refresh-icon {
   transition: transform 0.2s ease;
 }
@@ -492,6 +496,11 @@ Component Design System
   color: #fff;
   border: 2px solid var(--surface, #16191d);
   z-index: 1;
+}
+
+.light .topbar-btn-refresh {
+  background: var(--blue);
+  border-color: var(--surface-default);
 }
 
 .topbar-btn-refresh:hover {

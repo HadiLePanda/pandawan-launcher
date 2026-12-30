@@ -14,6 +14,16 @@
   overflow: hidden;
 }
 
+.light .games-bar {
+  --selected-tab: var(--surface-default);
+  background: var(--canvas-light);
+}
+
+.light .games-bar-icon {
+  filter: none;
+  opacity: 1;
+}
+
 .games-bar-item {
   height: 100%;
   position: relative;
@@ -301,7 +311,7 @@
 }
 
 .light .toggle-thumb {
-  background: #9ca3af;
+  background: var(--ink-dim);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
@@ -383,6 +393,7 @@ select optgroup {
 }
 
 .light select {
+  border-color: var(--border-strong);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
 }
 
@@ -418,7 +429,7 @@ input[type='search']::placeholder {
 .light input[type='search'] {
   background-color: var(--surface-default);
   color: var(--ink-default);
-  border-color: var(--border-default);
+  border-color: var(--border-strong);
 }
 
 /* Animations */

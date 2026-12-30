@@ -95,8 +95,14 @@
   background: var(--surface-hover);
 }
 
-.light .modal-nav-item:hover:not(.modal-nav-item-active) {
-  background: var(--surface-hover);
+.light .modal-overlay {
+  background: #10203480;
+}
+
+.light .modal-nav-item-active,
+.light .modal-nav-item-active:hover {
+  background: var(--surface-default);
+  color: var(--blue);
 }
 
 .modal-header {

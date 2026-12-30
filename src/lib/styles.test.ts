@@ -313,3 +313,44 @@ it('keeps the article header unboxed and limits only the reading column', () => 
   expect(intro).not.toMatch(/background|border|max-width/);
   expect(css).toMatch(/\.news-article-content \{[^}]*max-width: 53rem/);
 });
+
+it('keeps light theme text readable across canvas, cards, navigation and hover states', () => {
+  const colors = new Map<string, number>();
+  const styles = postcss.parse(readFileSync(path.join(stylesDir, 'base.css'), 'utf8'));
+  styles.walkRules('.light', (rule) => {
+    rule.walkDecls(({ prop, value }) => {
+      if (!/^#[0-9a-f]{6}$/i.test(value)) return;
+      const [r, g, b] = [1, 3, 5].map((offset) => {
+        const c = parseInt(value.slice(offset, offset + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      colors.set(prop, 0.2126 * r! + 0.7152 * g! + 0.0722 * b!);
+    });
+  });
+  for (const bg of [
+    'canvas-default',
+    'canvas-light',
+    'canvas-elevated',
+    'surface-default',
+    'surface-light',
+    'surface-hover',
+    'surface-elevated',
+    'header-top',
+    'header-bottom',
+  ]) {
+    for (const fg of [
+      'ink-default',
+      'ink-muted',
+      'ink-dim',
+      'ink-subtle',
+      'blue',
+      'action',
+      'status-ok',
+      'status-warn',
+      'status-bad',
+    ]) {
+      const contrast = (colors.get('--' + bg)! + 0.05) / (colors.get('--' + fg)! + 0.05);
+      expect(contrast, fg + ' on ' + bg).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});

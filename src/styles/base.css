@@ -238,31 +238,31 @@
 /* Pandawan Corp — Light Mode: Silver */
 .light {
   color-scheme: light;
-  --header-top: #eef2f7;
-  --header-bottom: #d8dfe8;
+  --header-top: #cdd8e4;
+  --header-bottom: #b7c5d5;
   --header-accent: var(--blue);
-  --canvas-default: #f2f5f9;
-  --canvas-light: #ffffff;
-  --canvas-elevated: #e2e8f0;
-  --surface-default: #e5eaf1;
-  --surface-light: #f9fbfd;
-  --surface-hover: #d3dce7;
-  --surface-elevated: rgba(255, 255, 255, 0.94);
-  --ink-default: #172231;
-  --ink-muted: #49596c;
-  --ink-dim: #59697c;
-  --ink-subtle: #8998aa;
+  --canvas-default: #d6dfe9;
+  --canvas-light: #c1cfdd;
+  --canvas-elevated: #c9d5e1;
+  --surface-default: #edf2f8;
+  --surface-light: #e4ebf4;
+  --surface-hover: #c4d4e6;
+  --surface-elevated: #f1f5fa;
+  --ink-default: #102034;
+  --ink-muted: #31435b;
+  --ink-dim: #3b4c60;
+  --ink-subtle: #3e5064;
 
   /* Primary Action — Green */
-  --action: #16a34a;
-  --action-hover: #15803d;
-  --action-light: #22c55e;
+  --action: #065b37;
+  --action-hover: #00482b;
+  --action-light: #065b37;
   --action-muted: rgba(22, 163, 74, 0.12);
   --action-glow: rgba(22, 163, 74, 0.22);
 
   /* Secondary — Blue */
-  --blue: #1d54bd;
-  --blue-hover: #1d4ed8;
+  --blue: #113f87;
+  --blue-hover: #0d3271;
   --blue-muted: rgba(37, 99, 235, 0.12);
 
   --selection: #172231;
@@ -275,7 +275,7 @@
   --accent-glow: rgba(37, 99, 235, 0.22);
 
   /* Tech / Structure — Cool Steel */
-  --silver: #6e7480;
+  --silver: #3e5064;
   --silver-muted: rgba(110, 116, 128, 0.12);
   --silver-glow: rgba(110, 116, 128, 0.14);
 
@@ -284,27 +284,27 @@
   --shadow-muted: rgba(38, 54, 72, 0.1);
 
   /* Semantic — Ember Red */
-  --ember: #dc2626;
+  --ember: #991d30;
   --ember-muted: rgba(220, 38, 38, 0.1);
 
-  --border-default: rgba(23, 34, 49, 0.08);
-  --border-strong: rgba(23, 34, 49, 0.14);
+  --border-default: #10203438;
+  --border-strong: #10203473;
   --border-selection: rgba(23, 34, 49, 0.6);
-  --border-accent: rgba(37, 99, 235, 0.32);
-  --border-action: rgba(22, 163, 74, 0.28);
+  --border-accent: #113f8799;
+  --border-action: #065b3799;
   --bg-gradient: none;
 
-  --status-ok: #059669;
-  --status-warn: #b45309;
-  --status-bad: #dc2626;
+  --status-ok: #065b37;
+  --status-warn: #793a00;
+  --status-bad: #991d30;
   --status-ok-muted: rgba(5, 150, 105, 0.1);
   --status-warn-muted: rgba(180, 83, 9, 0.1);
   --status-bad-muted: rgba(220, 38, 38, 0.1);
 }
 
 .light .toggle {
-  background: #ffffff;
-  border-color: rgba(0, 0, 0, 0.12);
+  background: var(--surface-default);
+  border-color: var(--ink-dim);
 }
 
 .light .toggle-active {
