@@ -153,7 +153,7 @@
 
 /* Filters panel — left sidebar on games overview */
 .filters-panel {
-  width: 200px;
+  width: 224px;
   padding: 16px 12px;
   background: var(--canvas-default);
   display: flex;
@@ -184,7 +184,7 @@
 .filter-search {
   flex: 1;
   min-width: 0;
-  height: 30px;
+  height: 36px;
   padding: 0 8px;
   background: var(--surface-default);
   border: 1px solid var(--border-default);
@@ -202,8 +202,8 @@
 }
 
 .filter-reset {
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -237,8 +237,8 @@
 .filter-option {
   width: 100%;
   text-align: left;
-  padding: 5px 8px;
-  font-size: 0.8125rem;
+  padding: 9px 12px;
+  font-size: 0.875rem;
   color: var(--ink-muted);
   background: transparent;
   border: none;
@@ -250,6 +250,7 @@
 }
 
 .filter-option:hover {
+  background: var(--surface-default);
   color: var(--ink-default);
 }
 

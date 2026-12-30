@@ -87,6 +87,7 @@
     "details": "Game details"
   },
   "gamesPage": {
+    "noMatches": "No matching games",
     "emptyDescription": "Clear the filters to see them.",
     "emptyTitle": "No Games Yet"
   },

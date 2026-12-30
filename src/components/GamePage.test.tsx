@@ -1,6 +1,8 @@
 import { PinManagerModal } from './PinManagerModal';
 import { GameDetailsModal } from './GamePage';
 import { StorePlaceholder } from './StorePlaceholder';
+import { GamesPage } from './GamesPage';
+import { emptyFilters } from '@/lib/game-filters';
 import { GamesHome } from './GamesHome';
 import { VerifyGameModal } from './VerifyGameModal';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -290,4 +292,26 @@ it('uses explicit pin states and hides search for small libraries', () => {
   expect(renderPins([])).toContain('aria-pressed="true"');
   expect(renderPins(['demo'])).toContain('aria-pressed="false"');
   expect(renderPins([])).not.toContain('type="search"');
+});
+
+it('keeps search and platform filters available with one game and no matches', () => {
+  const game = { ...installed, info: { ...installed.info, supportedPlatforms: ['windows'] } };
+  const library = (search: string) =>
+    renderToStaticMarkup(
+      <GamesPage
+        games={[game]}
+        installedIds={new Set(['demo'])}
+        filters={{ ...emptyFilters, search }}
+        onFilterChange={vi.fn()}
+        onSelectGame={vi.fn()}
+        onContextMenu={vi.fn()}
+      />
+    );
+  expect(library('demo')).toContain('games-grid');
+  const empty = library('other');
+  expect(empty).toContain('No matching games');
+  expect(empty).toContain('type="search"');
+  expect(empty).toContain('Reset filters');
+  expect(empty).toContain('Windows');
+  expect(empty).not.toContain('games-grid');
 });

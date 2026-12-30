@@ -60,6 +60,7 @@ export function FiltersPanel({ games, filters, onFilterChange }: FiltersPanelPro
       <div className="filter-search-row">
         <input
           type="search"
+          aria-label={t('filters.searchPlaceholder')}
           className="filter-search"
           placeholder={t('filters.searchPlaceholder')}
           value={filters.search}

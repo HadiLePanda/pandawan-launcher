@@ -87,6 +87,7 @@
     "details": "Détails du jeu"
   },
   "gamesPage": {
+    "noMatches": "Aucun jeu ne correspond",
     "emptyDescription": "Efface les filtres pour les voir.",
     "emptyTitle": "Aucun jeu pour le moment"
   },

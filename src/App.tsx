@@ -1,9 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { filterGames } from '@/lib/game-filters';
 import { events } from '@/lib/bindings';
 import { TitleBar, MainNav } from '@components/AppHeader';
-import { FiltersPanel } from '@components/FiltersPanel';
 import { GamesBar } from '@components/GamesBar';
 import { GamePage, GameDetailsModal } from '@components/GamePage';
 import { GamesPage } from '@components/GamesPage';
@@ -12,7 +10,6 @@ import { NewsArticleView } from '@components/NewsArticleView';
 import { DownloadsPage } from '@components/DownloadsPage';
 import { NotificationsPanel } from '@components/NotificationsPanel';
 import type { GameContextAction } from '@/lib/game-context';
-import { GamesHome } from '@components/GamesHome';
 import { Settings } from '@components/Settings';
 import { PinManagerModal } from '@components/PinManagerModal';
 import { News } from '@components/News';
@@ -135,17 +132,6 @@ function App() {
     onDismiss: dismissNotification,
     onClearAll: clearNotifications,
   };
-
-  const filteredGameIds = useMemo(() => {
-    const infos = games.map((g) => g.info);
-    const filtered = filterGames(infos, installedIds, gameFilters);
-    return new Set(filtered.map((g) => g.id));
-  }, [games, installedIds, gameFilters]);
-
-  const filteredGames = useMemo(
-    () => games.filter((g) => filteredGameIds.has(g.info.id)),
-    [games, filteredGameIds]
-  );
 
   useEffect(() => {
     const MIN_LOADING_MS = 1000;
@@ -626,38 +612,37 @@ function App() {
       return <StorePlaceholder games={games} onSelectGame={handleSelectGame} />;
     }
 
-    return (
-      <GamesPage games={games.length <= 1 ? games : filteredGames}>
-        {selectedGame ? (
-          <GamePage
-            game={selectedGame}
-            news={news}
-            downloadProgress={activeDownloads.get(selectedGame.info.id)}
-            onPlay={() => launchGame(selectedGame.info.id)}
-            onClose={() => closeGame(selectedGame.info.id)}
-            onInstall={() => handleInstallGame(selectedGame.info.id)}
-            onUninstall={() => handleUninstallGame(selectedGame.info.id)}
-            onVerify={() => handleVerifyGame(selectedGame.info.id)}
-            channel={channelFor(selectedGame.info.id, selectedGame.info.channel)}
-            catalogChannel={selectedGame.info.channel}
-            onChannelChange={(channel) => {
-              setGameChannel(selectedGame.info.id, channel);
-              // A channel change means a different manifest, so the cached
-              // update state no longer describes this install. Re-check rather
-              // than leaving a stale "update available" on screen.
-              void refreshUpdateStatus();
-            }}
-            onSelectNewsArticle={(articleId) => handleOpenArticle(selectedGame.info.id, articleId)}
-            onCancel={cancelOperation}
-          />
-        ) : (
-          <GamesHome
-            games={games.length <= 1 ? games : filteredGames}
-            onSelectGame={handleSelectGame}
-            onContextMenu={handleContextMenu}
-          />
-        )}
-      </GamesPage>
+    return selectedGame ? (
+      <GamePage
+        game={selectedGame}
+        news={news}
+        downloadProgress={activeDownloads.get(selectedGame.info.id)}
+        onPlay={() => launchGame(selectedGame.info.id)}
+        onClose={() => closeGame(selectedGame.info.id)}
+        onInstall={() => handleInstallGame(selectedGame.info.id)}
+        onUninstall={() => handleUninstallGame(selectedGame.info.id)}
+        onVerify={() => handleVerifyGame(selectedGame.info.id)}
+        channel={channelFor(selectedGame.info.id, selectedGame.info.channel)}
+        catalogChannel={selectedGame.info.channel}
+        onChannelChange={(channel) => {
+          setGameChannel(selectedGame.info.id, channel);
+          // A channel change means a different manifest, so the cached
+          // update state no longer describes this install. Re-check rather
+          // than leaving a stale "update available" on screen.
+          void refreshUpdateStatus();
+        }}
+        onSelectNewsArticle={(articleId) => handleOpenArticle(selectedGame.info.id, articleId)}
+        onCancel={cancelOperation}
+      />
+    ) : (
+      <GamesPage
+        games={games}
+        installedIds={installedIds}
+        filters={gameFilters}
+        onFilterChange={setGameFilters}
+        onSelectGame={handleSelectGame}
+        onContextMenu={handleContextMenu}
+      />
     );
   };
 
@@ -738,13 +723,6 @@ function App() {
         <UpdateBanner />
 
         <div className="app-body flex flex-row flex-1 overflow-hidden">
-          {activeView === 'games' && games.length > 1 && !selectedGameId && !newsArticle && (
-            <FiltersPanel
-              games={games.map((g) => g.info)}
-              filters={gameFilters}
-              onFilterChange={setGameFilters}
-            />
-          )}
           <main className="flex-1 overflow-hidden flex flex-col">{renderContent()}</main>
         </div>
       </div>
