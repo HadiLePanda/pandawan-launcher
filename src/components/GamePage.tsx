@@ -544,9 +544,9 @@ export function GamePage({
                   <NewsThumbnail image={railImage(item, banner, preview)} />
                   <time dateTime={item.date}>{formatNewsDate(item.date, i18n.language)}</time>
                   <span className="game-detail-news-card-title">{item.title}</span>
-                  {item.excerpt && (
-                    <span className="game-detail-news-card-excerpt">{item.excerpt}</span>
-                  )}
+                  <span className="game-detail-news-card-excerpt">
+                    {item.excerpt?.trim() || item.content}
+                  </span>
                 </button>
               ))}
             </div>

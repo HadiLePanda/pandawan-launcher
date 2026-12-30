@@ -101,3 +101,16 @@ it('keeps a summary-only post readable below the title', () => {
   expect(html).toContain('</header><p class="news-article-excerpt">Hello</p>');
   expect(html).not.toContain('news-article-content');
 });
+
+it('uses article text for a missing preview and keeps the full article readable', () => {
+  const content = 'Long text '.repeat(120) + 'last word';
+  const article = { ...item, excerpt: '', content };
+  const list = renderToStaticMarkup(
+    <NewsList news={[article]} games={[]} onSelectArticle={vi.fn()} />
+  );
+  const detail = renderToStaticMarkup(
+    <NewsArticleView article={article} backLabel="Back" onBack={vi.fn()} />
+  );
+  expect(list).toContain('<span class="news-excerpt">' + content + '</span>');
+  expect(detail).toContain('<div class="news-article-content">' + content + '</div>');
+});

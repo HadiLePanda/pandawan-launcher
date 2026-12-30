@@ -64,7 +64,7 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
                 <time dateTime={item.date}>{formatNewsDate(item.date, i18n.language)}</time>
               </span>
               <span className="news-title">{item.title}</span>
-              {item.excerpt && <span className="news-excerpt">{item.excerpt}</span>}
+              <span className="news-excerpt">{item.excerpt?.trim() || item.content}</span>
             </span>
             <NewsThumbnail image={image} />
           </button>

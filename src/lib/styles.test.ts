@@ -295,3 +295,13 @@ it('keeps download artwork compact and lets the graph use remaining width', () =
   expect(values.get('.download-row-art/width')).toBe('168px');
   expect(values.get('.download-row-graph/flex')).toBe('1 1 160px');
 });
+
+it('limits titles and reserves two summary lines in both news card layouts', () => {
+  const css = readFileSync(path.join(stylesDir, 'game-detail.css'), 'utf8');
+  expect(css).toMatch(
+    /\.news-title,\s*\.game-detail-news-card-title \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/
+  );
+  expect(css).toMatch(
+    /\.news-excerpt,\s*\.game-detail-news-card-excerpt \{[^}]*height: 2lh;[^}]*-webkit-line-clamp: 2;/
+  );
+});
