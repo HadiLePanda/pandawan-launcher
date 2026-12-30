@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { bindMouseNavigation } from '@/lib/mouse-navigation';
+import { bindHistoryNavigation } from '@/lib/history-navigation';
 import { useTranslation } from 'react-i18next';
 import { events } from '@/lib/bindings';
 import { TitleBar, MainNav } from '@components/AppHeader';
@@ -406,7 +406,7 @@ function App() {
   }, []);
 
   useEffect(
-    () => bindMouseNavigation(window, handleNavigateBack, handleNavigateForward),
+    () => bindHistoryNavigation(window, handleNavigateBack, handleNavigateForward),
     [handleNavigateBack, handleNavigateForward]
   );
 
