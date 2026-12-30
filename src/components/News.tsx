@@ -31,7 +31,7 @@ export function NewsEmpty() {
 }
 
 export function NewsList({ news, games, onSelectArticle }: NewsProps) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   if (!news.length) return <NewsEmpty />;
   return (
     <div className="news-feed">
@@ -47,7 +47,7 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
           >
             <span className="news-body">
               <span className="news-meta caption">
-                {game?.name && <strong>{game.name}</strong>}
+                <strong>{game?.name || item.gameId || t('news.launcher')}</strong>
                 <time dateTime={item.date}>{formatNewsDate(item.date, i18n.language)}</time>
               </span>
               <span className="news-title">{item.title}</span>

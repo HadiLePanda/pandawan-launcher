@@ -91,6 +91,7 @@
     "emptyTitle": "Aucun jeu pour le moment"
   },
   "news": {
+    "launcher": "Pandawan Launcher",
     "backToNews": "Retour aux actualités",
     "emptyDescription": "Les mises à jour et les annonces des jeux apparaîtront ici.",
     "emptyTitle": "Aucune publication pour le moment"

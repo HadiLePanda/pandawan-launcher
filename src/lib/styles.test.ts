@@ -228,6 +228,12 @@ it('keeps white Play text readable on both green backgrounds', () => {
   expect(backgrounds).toEqual(['#008738', '#007631']);
 });
 
+it('uses the Orbit artwork behind missing and failed news images', () => {
+  const css = readFileSync(path.join(stylesDir, 'game-detail.css'), 'utf8');
+  expect(css).toMatch(/\.news-thumb \{[^}]*orbit\.svg/);
+  expect(css).toMatch(/\.news-thumb img\[hidden\] \{[^}]*display: none/);
+});
+
 it('uses theme colours for the latest news text on light backgrounds', () => {
   const colors = new Map<string, string>();
   parseStylesheet().walkRules((rule) => {

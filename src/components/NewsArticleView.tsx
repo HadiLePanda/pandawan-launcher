@@ -23,7 +23,7 @@ export function NewsArticleView({
   onBack,
   backLabel,
 }: NewsArticleViewProps) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const image = resolveNewsImage(article, { bannerUrl: gameBannerUrl });
 
   return (
@@ -37,7 +37,9 @@ export function NewsArticleView({
       <article className="news-article-body selectable">
         <div className="news-article-game">
           {gameIconUrl && <img src={gameIconUrl} alt="" className="news-article-game-icon" />}
-          {gameName && <span className="news-article-game-name">{gameName}</span>}
+          <span className="news-article-game-name">
+            {gameName || article.gameId || t('news.launcher')}
+          </span>
           <time className="news-article-date" dateTime={article.date}>
             {formatNewsDate(article.date, i18n.language)}
           </time>

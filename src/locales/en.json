@@ -91,6 +91,7 @@
     "emptyTitle": "No Games Yet"
   },
   "news": {
+    "launcher": "Pandawan Launcher",
     "backToNews": "Back to news",
     "emptyDescription": "Game updates and announcements will appear here.",
     "emptyTitle": "No posts yet"

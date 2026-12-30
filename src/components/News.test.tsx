@@ -5,11 +5,12 @@ import { News, NewsList } from './News';
 import { NewsArticleView } from './NewsArticleView';
 import { formatNewsDate } from '@/lib/utils';
 const item = { id: 'test', title: 'Announcement', excerpt: 'Hello', date: '2026-06-03' };
-it('opens text announcements from native buttons without placeholder art', () => {
+it('labels launcher announcements and leaves the branded backdrop visible', () => {
   const html = renderToStaticMarkup(
     <NewsList news={[item]} games={[]} onSelectArticle={vi.fn()} />
   );
   expect(html).toContain('<button');
+  expect(html).toContain('<strong>Pandawan Launcher</strong>');
   expect(html).not.toContain('<img');
   expect(formatNewsDate(item.date, 'fr')).toBe('3 juin 2026');
 });
@@ -32,6 +33,7 @@ it('separates the date from the game and omits the category', () => {
     expect(html).toContain('dateTime="2026-06-03"');
   }
   expect(detail).toContain('Demo');
+  expect(detail).not.toContain('Pandawan Launcher');
 });
 it('shows repeated summaries once and labels the return destination', () => {
   const html = renderToStaticMarkup(
@@ -39,6 +41,7 @@ it('shows repeated summaries once and labels the return destination', () => {
   );
   expect(html.match(/Hello/g)).toHaveLength(1);
   expect(html).toContain('Demo');
+  expect(html).toContain('Pandawan Launcher');
   expect(html).not.toContain('<img');
 });
 

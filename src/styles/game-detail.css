@@ -264,6 +264,15 @@
   outline-offset: -2px;
 }
 .news-thumb {
+  background:
+    url('/orbit.svg') center / auto 56% no-repeat,
+    repeating-radial-gradient(
+      circle at center,
+      transparent 0 18px,
+      #98ccff21 19px,
+      transparent 20px
+    ),
+    linear-gradient(120deg, #192535, #31465b 55%, #173638);
   width: clamp(8rem, 17vw, 12rem);
   aspect-ratio: 16/9;
   border-radius: 0.5rem;
