@@ -95,8 +95,8 @@
 }
 
 .news-article-banner {
-  width: 30%;
-  height: clamp(10rem, 21vw, 15rem);
+  width: clamp(10rem, 16vw, 13rem);
+  height: 7rem;
 }
 
 .news-article-banner img {
@@ -132,23 +132,28 @@
   font-size: 1.75rem;
   font-weight: var(--weight-bold);
   color: var(--ink-default);
-  margin-bottom: var(--space-3);
+  line-height: 1.25;
 }
 
 .news-article-date {
+  margin-left: var(--space-4);
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--border-default);
   font-size: 0.9375rem;
   color: var(--ink-muted);
 }
-.news-article-excerpt {
-  font-size: var(--text-md);
-  color: var(--ink-muted);
-}
-
+.news-article-excerpt,
 .news-article-content {
+  padding-inline: var(--space-8);
   white-space: pre-wrap;
-  font-size: var(--text-md);
+  font-size: 1rem;
   line-height: 1.65;
   color: var(--ink-default);
+}
+
+.news-article-excerpt:has(+ .news-article-content) {
+  margin-bottom: var(--space-8);
+  font-weight: var(--weight-medium);
 }
 
 /* ----- Downloads page ----- */

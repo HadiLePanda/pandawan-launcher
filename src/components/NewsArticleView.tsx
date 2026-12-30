@@ -49,9 +49,6 @@ export function NewsArticleView({
               </time>
             </div>
             <h1 className="news-article-title">{article.title}</h1>
-            {article.excerpt && article.excerpt.trim() !== article.content?.trim() && (
-              <p className="news-article-excerpt">{article.excerpt}</p>
-            )}
           </div>
           {image !== NEWS_PLACEHOLDER && (
             <div className="news-article-banner">
@@ -59,6 +56,9 @@ export function NewsArticleView({
             </div>
           )}
         </header>
+        {article.excerpt && article.excerpt.trim() !== article.content?.trim() && (
+          <p className="news-article-excerpt">{article.excerpt}</p>
+        )}
         {article.content && <div className="news-article-content">{article.content}</div>}
       </article>
     </div>

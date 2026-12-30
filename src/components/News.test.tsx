@@ -88,5 +88,16 @@ it('places uncropped artwork beside the title inside the article header', () => 
   expect(html).toMatch(
     /<header class="news-article-intro">.*Announcement.*art.png.*<\/header>.*Story/
   );
+  const [header, body] = html.split('</header>');
+  expect(header).not.toContain('Hello');
+  expect(body).toMatch(/Hello.*Story/);
   expect(html).not.toContain('object-position');
+});
+
+it('keeps a summary-only post readable below the title', () => {
+  const html = renderToStaticMarkup(
+    <NewsArticleView article={item} backLabel="Back" onBack={vi.fn()} />
+  );
+  expect(html).toContain('</header><p class="news-article-excerpt">Hello</p>');
+  expect(html).not.toContain('news-article-content');
 });
