@@ -331,21 +331,19 @@ function GeneralSettings({ settings, onChange }: TabProps) {
             <button onClick={handleBrowse} className="btn btn-secondary btn-sm">
               {t('settings.general.installLocation.browse')}
             </button>
-            {usingDefault && (
-              <span className="caption">{t('settings.general.installLocation.usingDefault')}</span>
-            )}
-            {/* Only meaningful once a custom path is set: there is nothing to
-                reset back to otherwise. */}
-            {installPath && (
-              <button
-                onClick={handleReset}
-                className="btn btn-ghost btn-sm"
-                title={t('settings.general.installLocation.reset')}
-              >
-                {t('settings.general.installLocation.reset')}
-              </button>
-            )}
           </div>
+          {usingDefault && (
+            <span className="caption">{t('settings.general.installLocation.usingDefault')}</span>
+          )}
+          {installPath && (
+            <button
+              onClick={handleReset}
+              className="btn btn-ghost btn-sm"
+              title={t('settings.general.installLocation.reset')}
+            >
+              {t('settings.general.installLocation.reset')}
+            </button>
+          )}
         </div>
       </SettingItem>
 

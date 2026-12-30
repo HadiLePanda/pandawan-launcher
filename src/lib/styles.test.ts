@@ -206,6 +206,12 @@ it('underlines the active section and keeps the production game strip spacing', 
     expect(values.get(selector + '/width')).toBe('var(--library-width)');
 });
 
+it('keeps the folder actions in the first column and the path across both', () => {
+  const css = readFileSync(path.join(stylesDir, 'modals.css'), 'utf8');
+  expect(css).toMatch(/\.install-path-row \{[^}]*grid-template-columns: 1fr auto/);
+  expect(css).toMatch(/\.install-path-box \{[^}]*grid-column: 1 \/ -1/);
+});
+
 it('keeps white Play text readable on both green backgrounds', () => {
   const css = postcss.parse(readFileSync(path.join(stylesDir, 'game-detail.css'), 'utf8'));
   const backgrounds: string[] = [];

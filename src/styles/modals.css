@@ -190,19 +190,16 @@
 }
 
 .install-path-row {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
   gap: var(--space-4);
-  /* The path asks for the whole row and wraps the controls under itself. Its
-     min-content width is one character, so as a shrinkable flex item beside the
-     buttons it collapsed into a vertical column of letters. */
-  flex-wrap: wrap;
   width: 100%;
   min-width: 0;
 }
 
 .install-path-row .install-path-box {
-  flex: 1 1 100%;
+  grid-column: 1 / -1;
   min-width: 0;
   /* One line cut with an ellipsis, not scrolled and not wrapped: the full path is
      in the tooltip and one click from the copy button, and a scrollbar under a
@@ -214,11 +211,6 @@
      padding made this box taller and wider than the selects below it. */
   padding: 0.5rem 0.75rem;
   line-height: 1.5;
-}
-
-.install-path-row .cluster {
-  margin-left: auto;
-  flex-shrink: 0;
 }
 
 .install-path-box {
