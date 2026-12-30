@@ -240,6 +240,7 @@ it('uses the Orbit artwork behind missing and failed news images', () => {
     expect(rule).toContain('object-fit: contain');
     expect(rule).not.toMatch(/mix-blend-mode|opacity|background/);
   }
+  expect(css).toMatch(/\.game-detail-news-card \.news-thumb \{[^}]*max-height: 12rem/);
   expect(css).toMatch(/\.news-thumb img\[hidden\] \{[^}]*display: none/);
 });
 
