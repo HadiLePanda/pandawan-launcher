@@ -123,8 +123,8 @@
 }
 
 .news-article-game-name {
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
+  font-size: 0.9375rem;
+  font-weight: var(--weight-semibold);
 }
 
 .news-article-title {
@@ -135,7 +135,8 @@
 }
 
 .news-article-date {
-  font-size: var(--text-xs);
+  margin-left: auto;
+  font-size: 0.9375rem;
   color: var(--ink-muted);
 }
 .news-article-excerpt {

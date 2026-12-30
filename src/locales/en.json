@@ -63,13 +63,11 @@
     "moreOptions": "More options",
     "neverPlayed": "Never",
     "news": "News",
-    "noNewsForGame": "No news available for this game.",
     "noPatchNotes": "No patch notes available.",
     "patchNotes": "Patch Notes",
     "platforms": "Platforms",
     "play": "Play",
     "latestNews": "Latest news",
-    "readMore": "Read more",
     "playtimeLabel": "Play time",
     "size": "Size",
     "unavailableOnPlatform": "Not available on this device",
@@ -94,8 +92,8 @@
   },
   "news": {
     "backToNews": "Back to news",
-    "emptyDescription": "Check back later for updates.",
-    "emptyTitle": "No News Yet"
+    "emptyDescription": "Game updates and announcements will appear here.",
+    "emptyTitle": "No posts yet"
   },
   "notifications": {
     "installComplete": "Installation complete",

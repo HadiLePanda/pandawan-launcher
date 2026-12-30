@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 import { formatNewsDate } from '@/lib/utils';
-import { EmptyState } from '@components/EmptyState';
 
 import { NEWS_PLACEHOLDER, resolveNewsImage } from '@/lib/cdn';
 import type { Game, NewsItem } from '@/types';
@@ -12,12 +11,6 @@ interface NewsProps {
 }
 export function News({ news, games, onSelectArticle }: NewsProps) {
   const { t } = useTranslation();
-  if (!news.length)
-    return (
-      <div className="flex-1 flex flex-col justify-center">
-        <EmptyState title={t('news.emptyTitle')} description={t('news.emptyDescription')} />
-      </div>
-    );
   return (
     <div className="h-full overflow-auto page">
       <div className="catalog-column">
@@ -27,8 +20,19 @@ export function News({ news, games, onSelectArticle }: NewsProps) {
     </div>
   );
 }
+export function NewsEmpty() {
+  const { t } = useTranslation();
+  return (
+    <div className="news-empty">
+      <strong>{t('news.emptyTitle')}</strong>
+      <p>{t('news.emptyDescription')}</p>
+    </div>
+  );
+}
+
 export function NewsList({ news, games, onSelectArticle }: NewsProps) {
   const { i18n } = useTranslation();
+  if (!news.length) return <NewsEmpty />;
   return (
     <div className="news-feed">
       {news.map((item) => {
@@ -44,7 +48,6 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
             <span className="news-body">
               <span className="news-meta caption">
                 {game?.name && <strong>{game.name}</strong>}
-                {item.category && <span>{item.category}</span>}
                 <time dateTime={item.date}>{formatNewsDate(item.date, i18n.language)}</time>
               </span>
               <span className="news-title">{item.title}</span>

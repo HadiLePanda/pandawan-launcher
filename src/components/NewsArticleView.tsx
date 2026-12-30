@@ -38,7 +38,6 @@ export function NewsArticleView({
         <div className="news-article-game">
           {gameIconUrl && <img src={gameIconUrl} alt="" className="news-article-game-icon" />}
           {gameName && <span className="news-article-game-name">{gameName}</span>}
-          {article.category && <span className="caption">{article.category}</span>}
           <time className="news-article-date" dateTime={article.date}>
             {formatNewsDate(article.date, i18n.language)}
           </time>

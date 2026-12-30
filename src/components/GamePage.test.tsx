@@ -63,6 +63,36 @@ function render(game: Game, news: NewsItem[] = []) {
 }
 
 describe('game page', () => {
+  it('shows an icon-free empty news card below the game news heading', () => {
+    const rail = render(installed)
+      .split('<aside class="game-detail-news">')[1]
+      ?.split('</aside>')[0];
+    expect(rail).toContain('No posts yet');
+    expect(rail).not.toContain('<svg');
+  });
+  it('opens game news from a card with the game and date in the dialog', () => {
+    const item = {
+      id: 'demo-news',
+      excerpt: 'Join the playtest.',
+      gameId: 'demo',
+      title: 'Playtest',
+      date: '2026-06-03',
+      category: 'Release',
+    };
+    const html = renderToStaticMarkup(
+      <GameDetailsModal
+        game={installed}
+        news={[item]}
+        view="news"
+        onClose={vi.fn()}
+        onSelectNewsArticle={vi.fn()}
+      />
+    );
+    expect(html).toContain('class="news-card"');
+    expect(html).toContain('<strong>' + installed.info.name + '</strong>');
+    expect(html).toContain('3 June 2026');
+    expect(html).not.toContain('Release');
+  });
   it('keeps game news accessible without repeating the banner', () => {
     const item = {
       id: '1',
@@ -78,7 +108,8 @@ describe('game page', () => {
     ]);
     expect(html.match(/src="banner.png"/g)).toHaveLength(1);
     expect(html).toMatch(/<button[^>]+aria-label="Playtest"/);
-    expect(html).toContain('Read more');
+    expect(html).not.toContain('Read more');
+    expect(html).toContain('class="game-detail-news-card"');
     expect(html).not.toContain('Other news');
   });
   it('only offers a channel menu when a different channel is available', () => {

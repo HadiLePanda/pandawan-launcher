@@ -62,33 +62,6 @@
   border-radius: 9999px;
 }
 
-.game-news-card {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem;
-  border-radius: 0.75rem;
-  background: var(--surface-elevated);
-  transition: all var(--ease-hover);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-.game-news-card:hover {
-  background: var(--surface-hover);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-.game-news-thumb {
-  width: 5rem;
-  height: 5rem;
-  border-radius: 0.5rem;
-  overflow: hidden;
-  flex-shrink: 0;
-  background: var(--surface-light);
-}
-
-.game-news-thumb img,
 .game-page-logo img,
 .news-thumb img,
 .pin-card-icon img,
@@ -97,40 +70,8 @@
   height: 100%;
   /* Fills its box and crops to it, which is what every artwork slot
      in the app wants. One rule, so a new thumbnail cannot spell it
-     differently from the six that came before it. */
+     differently from the others. */
   object-fit: cover;
-}
-
-.game-news-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.game-news-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.game-news-card-title {
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-  color: var(--ink-default);
-  line-height: 1.35;
-}
-
-.game-news-card-excerpt {
-  font-size: var(--text-sm);
-  line-height: 1.5;
-  color: var(--ink-muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .game-details-modal {
@@ -281,24 +222,46 @@
 }
 .news-meta time {
   margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.news-feed {
+.news-meta strong {
+  color: var(--ink-default);
+}
+.news-feed,
+.game-detail-news-list {
   display: flex;
   flex-direction: column;
+  gap: 0.75rem;
 }
-.news-card {
+.news-card,
+.game-detail-news-card,
+.news-empty {
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-default);
+}
+.news-empty p {
+  margin-top: 0.375rem;
+  color: var(--ink-muted);
+  font-size: 0.9375rem;
+}
+.news-card,
+.game-detail-news-card {
   display: flex;
   align-items: center;
   text-align: left;
   gap: 1.25rem;
-  padding: 1rem;
-  border-top: 1px solid var(--border-default);
+  color: var(--ink-default);
   cursor: pointer;
   transition: background var(--ease-hover);
 }
 .news-card:hover,
-.news-card:focus-visible {
+.news-card:focus-visible,
+.game-detail-news-card:hover,
+.game-detail-news-card:focus-visible {
   background: var(--surface-hover);
+  outline-offset: -2px;
 }
 .news-thumb {
   width: clamp(8rem, 17vw, 12rem);
@@ -321,6 +284,8 @@
 }
 
 .news-meta {
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
   flex-wrap: wrap;
   display: flex;
   align-items: center;
@@ -1259,47 +1224,14 @@ button.game-channel-badge:hover {
   background: var(--canvas-default);
 }
 
-/* Top-aligned, not centred. The column runs the full height of the page, so
-   centring pushed the message into the middle of empty space and left a large
-   void above it. */
-.game-detail-news-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-5);
-  padding-top: var(--space-4);
-  color: var(--ink-muted);
-  font-size: 0.8125rem;
-}
-
-.game-detail-news-empty svg {
-  opacity: 0.35;
-}
-
-.game-detail-news-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-7);
-}
-
 .game-detail-news-card {
-  display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
-  text-align: left;
-  color: var(--ink-default);
-  cursor: pointer;
-  padding: 4px 4px 20px;
-}
-.game-detail-news-card:not(:last-child) {
-  border-bottom: 1px solid var(--border-default);
-}
-.game-detail-news-card:focus-visible {
-  outline-offset: -2px;
+  gap: 0.625rem;
+  overflow-wrap: anywhere;
 }
 .game-detail-news-card time {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--ink-muted);
 }
 .game-detail-news-card-title {
@@ -1312,22 +1244,9 @@ button.game-channel-badge:hover {
   line-height: 1.55;
   color: #bdc3ce;
 }
-.game-detail-read {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #6cb5ff;
-  font-weight: 600;
-}
 .light .game-detail-news-card time,
 .light .game-detail-news-card-excerpt {
   color: color-mix(in srgb, var(--ink-muted) 70%, var(--ink-default));
-}
-.light .game-detail-read {
-  color: var(--blue);
-}
-.game-detail-news-card:hover .game-detail-read {
-  text-decoration: underline;
 }
 /* The 1280x720 minimum is the window with no height to spare, so the picture and
    the strip both give up some: the strip's tiles get smaller and the picture keeps

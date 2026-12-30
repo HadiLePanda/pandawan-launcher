@@ -137,12 +137,6 @@ Component Design System
   white-space: nowrap;
 }
 
-.badge-default {
-  background: color-mix(in oklab, var(--surface-default) 50%, transparent);
-  color: var(--ink-muted);
-  border-color: var(--border-default);
-}
-
 /* ----- Cards ----- */
 .card {
   display: flex;

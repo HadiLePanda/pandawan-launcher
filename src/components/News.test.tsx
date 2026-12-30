@@ -13,10 +13,25 @@ it('opens text announcements from native buttons without placeholder art', () =>
   expect(html).not.toContain('<img');
   expect(formatNewsDate(item.date, 'fr')).toBe('3 juin 2026');
 });
-it('shows empty news without inventing entries', () => {
-  expect(
-    renderToStaticMarkup(<News news={[]} games={[]} onSelectArticle={vi.fn()} />)
-  ).not.toContain('news-card');
+it('keeps the News heading and explains an empty feed without an icon', () => {
+  const html = renderToStaticMarkup(<News news={[]} games={[]} onSelectArticle={vi.fn()} />);
+  expect(html).toContain('>News</h1>');
+  expect(html).toContain('No posts yet');
+  expect(html).not.toMatch(/news-card|<svg/);
+});
+it('separates the date from the game and omits the category', () => {
+  const article = { ...item, category: 'Release' };
+  const feed = renderToStaticMarkup(
+    <NewsList news={[article]} games={[]} onSelectArticle={vi.fn()} />
+  );
+  const detail = renderToStaticMarkup(
+    <NewsArticleView article={article} gameName="Demo" backLabel="Back" onBack={vi.fn()} />
+  );
+  for (const html of [feed, detail]) {
+    expect(html).not.toContain('Release');
+    expect(html).toContain('dateTime="2026-06-03"');
+  }
+  expect(detail).toContain('Demo');
 });
 it('shows repeated summaries once and labels the return destination', () => {
   const html = renderToStaticMarkup(

@@ -762,6 +762,7 @@ function App() {
           game={detailsModalGame}
           news={news.filter((n) => n.gameId === detailsModal.gameId)}
           view={detailsModal.view}
+          onSelectNewsArticle={(articleId) => handleOpenArticle(detailsModal.gameId, articleId)}
           onClose={() => setDetailsModal(null)}
         />
       )}

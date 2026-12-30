@@ -1,18 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Play,
-  Download,
-  RefreshCw,
-  X,
-  ChevronDown,
-  MoreHorizontal,
-  HardDrive,
-  Newspaper,
-  ArrowRight,
-} from 'lucide-react';
-import { cn, formatBytes, formatPlaytime, getTimeAgo } from '@/lib/utils';
-import { handleImageError, resolveNewsImage } from '@/lib/cdn';
+import { Play, Download, RefreshCw, X, ChevronDown, MoreHorizontal, HardDrive } from 'lucide-react';
+import { cn, formatNewsDate, formatBytes, formatPlaytime, getTimeAgo } from '@/lib/utils';
+import { NewsEmpty, NewsList } from './News';
 import { KNOWN_CHANNELS, type Channel } from '@/lib/channels';
 import { GameContextMenu, type MenuAnchor } from '@components/GameContextMenu';
 import { useModalDialog } from '@components/modalFocus';
@@ -516,13 +506,14 @@ export function GamePage({
               game={game}
               news={gameNews}
               view={activeModal}
+              onSelectNewsArticle={onSelectNewsArticle}
               onClose={() => setActiveModal(null)}
             />
           )}
         </div>
 
         <aside className="game-detail-news">
-          {hasGameNews && <h2 className="game-detail-news-label">{t('gamePage.latestNews')}</h2>}
+          <h2 className="game-detail-news-label">{t('gamePage.latestNews')}</h2>
           {hasGameNews ? (
             <div className="game-detail-news-list">
               {gameNews.map((item) => (
@@ -533,31 +524,16 @@ export function GamePage({
                   onClick={() => onSelectNewsArticle?.(item.id)}
                   aria-label={item.title}
                 >
-                  <time dateTime={item.date}>
-                    {new Date(item.date).toLocaleDateString(
-                      i18n.language === 'fr' ? 'fr-FR' : 'en-GB',
-                      { day: 'numeric', month: 'short', year: 'numeric' }
-                    )}
-                  </time>
+                  <time dateTime={item.date}>{formatNewsDate(item.date, i18n.language)}</time>
                   <span className="game-detail-news-card-title">{item.title}</span>
                   {item.excerpt && (
                     <span className="game-detail-news-card-excerpt">{item.excerpt}</span>
                   )}
-                  <span className="game-detail-read">
-                    {t('gamePage.readMore')}
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </span>
                 </button>
               ))}
             </div>
           ) : (
-            // An aside that collapses to nothing leaves a bare 420px column beside
-            // the game, which reads as a layout bug. A quiet icon and two words
-            // keep it contextual without pretending there is something to read.
-            <div className="game-detail-news-empty">
-              <Newspaper className="w-6 h-6" aria-hidden="true" />
-              <span>{t('gamePage.noNewsForGame')}</span>
-            </div>
+            <NewsEmpty />
           )}
         </aside>
       </div>
@@ -570,11 +546,13 @@ export function GameDetailsModal({
   news,
   view,
   onClose,
+  onSelectNewsArticle,
 }: {
   game: Game;
   news: NewsItem[];
   view: 'patchNotes' | 'news' | 'info';
   onClose: () => void;
+  onSelectNewsArticle?: (articleId: string) => void;
 }) {
   const { t } = useTranslation();
   const buildLabel = useBuildLabel(game);
@@ -716,33 +694,14 @@ export function GameDetailsModal({
 
           {view === 'news' && (
             <div className="game-news-list">
-              {news.length > 0 ? (
-                news.map((item) => (
-                  <article key={item.id} className="game-news-card">
-                    <div className="game-news-thumb">
-                      <img
-                        src={resolveNewsImage(item, game.info)}
-                        alt={item.title}
-                        onError={handleImageError}
-                      />
-                    </div>
-                    <div className="game-news-body selectable">
-                      <div className="game-news-meta">
-                        {item.category && (
-                          <span className="badge badge-default">{item.category}</span>
-                        )}
-                        <span className="cluster cluster-sm caption">
-                          {new Date(item.date).toLocaleDateString()}
-                        </span>
-                      </div>
-                      <h4 className="game-news-card-title">{item.title}</h4>
-                      <p className="game-news-card-excerpt">{item.excerpt}</p>
-                    </div>
-                  </article>
-                ))
-              ) : (
-                <p className="caption">{t('gamePage.noNewsForGame')}</p>
-              )}
+              <NewsList
+                news={news}
+                games={[game]}
+                onSelectArticle={(item) => {
+                  onClose();
+                  onSelectNewsArticle?.(item.id);
+                }}
+              />
             </div>
           )}
         </div>
