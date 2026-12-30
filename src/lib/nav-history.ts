@@ -100,3 +100,14 @@ export function closeArticle(history: NavHistory): NavHistory {
 export function showsGamesBar(entry: NavEntry): boolean {
   return entry.view === 'games' && !entry.article;
 }
+
+// React detaches this ref before removing the scrolling element.
+export function rememberScroll(positions: WeakMap<NavEntry, number>, entry: NavEntry) {
+  return (element: HTMLElement | null) => {
+    if (!element) return;
+    element.scrollTop = positions.get(entry) ?? 0;
+    return () => {
+      positions.set(entry, element.scrollTop);
+    };
+  };
+}

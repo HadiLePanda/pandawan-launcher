@@ -5,6 +5,7 @@ import { NEWS_PLACEHOLDER, handleImageError, resolveNewsImage } from '@/lib/cdn'
 import type { NewsItem } from '@/types';
 
 interface NewsArticleViewProps {
+  newsScroll?: React.Ref<HTMLDivElement>;
   article: NewsItem;
   /** Absent for an item that belongs to no game. */
   gameName?: string;
@@ -22,12 +23,13 @@ export function NewsArticleView({
   gameBannerUrl,
   onBack,
   backLabel,
+  newsScroll,
 }: NewsArticleViewProps) {
   const { t, i18n } = useTranslation();
   const image = resolveNewsImage(article, { bannerUrl: gameBannerUrl });
 
   return (
-    <div className="h-full overflow-auto news-article-view">
+    <div ref={newsScroll} className="h-full overflow-auto news-article-view">
       <div className="news-article-header">
         <button type="button" onClick={onBack} className="news-article-header-btn">
           <ArrowLeft size={16} />

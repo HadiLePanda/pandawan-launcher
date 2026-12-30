@@ -11,6 +11,7 @@ import {
   lastGamesEntry,
   matchesArticle,
   push,
+  rememberScroll,
   replaceEntry,
   sameEntry,
   showsGamesBar,
@@ -172,4 +173,20 @@ it('distinguishes posts with the same id across games and launcher news', () => 
       gameId ? { gameId, id: '1' } : { id: '1' },
     ]);
   }
+});
+
+it('restores each news position when going back and forward', () => {
+  const positions = new WeakMap<NavEntry, number>();
+  const element = { scrollTop: 0 } as HTMLElement;
+  const leaveGame = rememberScroll(positions, GAME)(element);
+  element.scrollTop = 420;
+  leaveGame?.();
+  const leaveArticle = rememberScroll(positions, ARTICLE)(element);
+  expect(element.scrollTop).toBe(0);
+  element.scrollTop = 80;
+  leaveArticle?.();
+  rememberScroll(positions, GAME)(element);
+  expect(element.scrollTop).toBe(420);
+  rememberScroll(positions, ARTICLE)(element);
+  expect(element.scrollTop).toBe(80);
 });

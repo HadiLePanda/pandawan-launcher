@@ -18,6 +18,7 @@ function railImage(item: NewsItem, banner: string, preview?: string): string {
 }
 
 interface GamePageProps {
+  newsScroll?: React.Ref<HTMLElement>;
   game: Game;
   news?: NewsItem[];
   downloadProgress?: {
@@ -188,6 +189,7 @@ export function GamePage({
   catalogChannel,
   onChannelChange,
   onSelectNewsArticle,
+  newsScroll,
   onCancel,
 }: GamePageProps) {
   const { t, i18n } = useTranslation();
@@ -521,7 +523,7 @@ export function GamePage({
           )}
         </div>
 
-        <aside className="game-detail-news">
+        <aside ref={newsScroll} className="game-detail-news">
           <h2 className="game-detail-news-label">{t('gamePage.latestNews')}</h2>
           {hasGameNews ? (
             <div className="game-detail-news-list">

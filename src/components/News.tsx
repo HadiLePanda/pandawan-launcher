@@ -6,14 +6,15 @@ import { NEWS_PLACEHOLDER, resolveNewsImage } from '@/lib/cdn';
 import type { Game, NewsItem } from '@/types';
 
 interface NewsProps {
+  newsScroll?: React.Ref<HTMLDivElement>;
   news: NewsItem[];
   games: Game[];
   onSelectArticle: (article: NewsItem) => void;
 }
-export function News({ news, games, onSelectArticle }: NewsProps) {
+export function News({ news, games, onSelectArticle, newsScroll }: NewsProps) {
   const { t } = useTranslation();
   return (
-    <div className="h-full overflow-auto page">
+    <div ref={newsScroll} className="h-full overflow-auto page">
       <div className="catalog-column">
         <h1 className="text-2xl font-semibold">{t('topBar.news')}</h1>
         <NewsList news={news} games={games} onSelectArticle={onSelectArticle} />

@@ -74,6 +74,8 @@ function App() {
   );
 
   const surface = nav.current(history);
+  const positions = useMemo(() => new WeakMap<NavEntry, number>(), []);
+  const newsScroll = useMemo(() => nav.rememberScroll(positions, surface), [positions, surface]);
   const activeView = surface.view;
   const selectedGameId = surface.gameId;
   const newsArticle = surface.article;
@@ -576,6 +578,7 @@ function App() {
       if (article) {
         return (
           <NewsArticleView
+            newsScroll={newsScroll}
             article={article}
             gameName={articleGame?.info.name}
             gameIconUrl={articleGame?.info.iconUrl}
@@ -596,6 +599,7 @@ function App() {
     if (activeView === 'news') {
       return (
         <News
+          newsScroll={newsScroll}
           news={news}
           games={games}
           onSelectArticle={(article) => {
@@ -623,6 +627,7 @@ function App() {
 
     return selectedGame ? (
       <GamePage
+        newsScroll={newsScroll}
         game={selectedGame}
         news={news}
         downloadProgress={activeDownloads.get(selectedGame.info.id)}
