@@ -2,13 +2,20 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Play, Download, RefreshCw, X, ChevronDown, MoreHorizontal, HardDrive } from 'lucide-react';
 import { cn, formatNewsDate, formatBytes, formatPlaytime, getTimeAgo } from '@/lib/utils';
-import { NewsEmpty, NewsList } from './News';
+import { NewsEmpty, NewsList, NewsThumbnail } from './News';
+import { NEWS_PLACEHOLDER, resolveCdnUrl, resolveNewsImage } from '@/lib/cdn';
 import { KNOWN_CHANNELS, type Channel } from '@/lib/channels';
 import { GameContextMenu, type MenuAnchor } from '@components/GameContextMenu';
 import { useModalDialog } from '@components/modalFocus';
 import { ScreenshotLightbox } from '@components/ScreenshotLightbox';
 import type { GameContextAction } from '@/lib/game-context';
 import type { Game, NewsItem } from '@/types';
+
+function railImage(item: NewsItem, banner: string, preview?: string): string {
+  const image = resolveNewsImage(item);
+  if (image !== NEWS_PLACEHOLDER && image !== banner) return image;
+  return resolveCdnUrl(preview) || NEWS_PLACEHOLDER;
+}
 
 interface GamePageProps {
   game: Game;
@@ -213,6 +220,8 @@ export function GamePage({
 
   const gameNews = news.filter((item) => item.gameId === game.info.id);
   const hasGameNews = gameNews.length > 0;
+  const banner = resolveCdnUrl(game.info.bannerUrl);
+  const preview = game.info.screenshots.find((shot) => resolveCdnUrl(shot) !== banner);
 
   /**
    * Why this game cannot be installed, as one sentence naming the platforms that
@@ -524,6 +533,7 @@ export function GamePage({
                   onClick={() => onSelectNewsArticle?.(item.id)}
                   aria-label={item.title}
                 >
+                  <NewsThumbnail image={railImage(item, banner, preview)} />
                   <time dateTime={item.date}>{formatNewsDate(item.date, i18n.language)}</time>
                   <span className="game-detail-news-card-title">{item.title}</span>
                   {item.excerpt && (

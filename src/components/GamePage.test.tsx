@@ -95,6 +95,20 @@ describe('game page', () => {
     expect(html).toContain('3 June 2026');
     expect(html).not.toContain('Release');
   });
+  it('uses article art first and a game screenshot instead of repeating the hero', () => {
+    const game = {
+      ...installed,
+      info: { ...installed.info, screenshots: ['banner.png', 'shot.png'] },
+    };
+    const item = { id: '1', gameId: 'demo', title: 'Update', excerpt: '', date: '2026-06-03' };
+    const rail = (imageUrl?: string) =>
+      render(game, [{ ...item, imageUrl }]).split('<aside class="game-detail-news">')[1];
+    expect(rail('update.png')).toContain('update.png');
+    expect(rail('update.png')).not.toContain('shot.png');
+    for (const image of [undefined, 'banner.png', '/placeholder-banner.svg']) {
+      expect(rail(image)).toContain('shot.png');
+    }
+  });
   it('keeps game news accessible without repeating the banner', () => {
     const item = {
       id: '1',

@@ -53,23 +53,29 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
               <span className="news-title">{item.title}</span>
               {item.excerpt && <span className="news-excerpt">{item.excerpt}</span>}
             </span>
-            <span className="news-thumb" aria-hidden="true">
-              {image !== NEWS_PLACEHOLDER && (
-                <img
-                  key={image}
-                  decoding="async"
-                  loading="lazy"
-                  src={image}
-                  alt=""
-                  onError={(event) => {
-                    event.currentTarget.hidden = true;
-                  }}
-                />
-              )}
-            </span>
+            <NewsThumbnail image={image} />
           </button>
         );
       })}
     </div>
+  );
+}
+
+export function NewsThumbnail({ image }: { image: string }) {
+  return (
+    <span className="news-thumb" aria-hidden="true">
+      {image !== NEWS_PLACEHOLDER && (
+        <img
+          key={image}
+          decoding="async"
+          loading="lazy"
+          src={image}
+          alt=""
+          onError={(event) => {
+            event.currentTarget.hidden = true;
+          }}
+        />
+      )}
+    </span>
   );
 }

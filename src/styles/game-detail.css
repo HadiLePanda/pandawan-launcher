@@ -1239,6 +1239,10 @@ button.game-channel-badge:hover {
   gap: 0.625rem;
   overflow-wrap: anywhere;
 }
+.game-detail-news-card .news-thumb {
+  width: 100%;
+  aspect-ratio: 2.25;
+}
 .game-detail-news-card time {
   font-size: 0.9375rem;
   color: var(--ink-muted);
