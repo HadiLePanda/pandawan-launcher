@@ -1246,8 +1246,7 @@ button.game-channel-badge:hover {
 }
 .game-detail-news-card .news-thumb {
   width: 100%;
-  aspect-ratio: 2.35;
-  max-height: 12rem;
+  aspect-ratio: 1.9;
 }
 .game-detail-news-card .news-thumb:has(img:not([hidden])) {
   background: radial-gradient(ellipse at center, #9664ba22, transparent 75%);
