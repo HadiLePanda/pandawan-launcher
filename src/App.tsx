@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { checkOnReturn } from '@/lib/resume-updates';
 import { bindHistoryNavigation } from '@/lib/history-navigation';
 import { useTranslation } from 'react-i18next';
 import { events } from '@/lib/bindings';
@@ -409,6 +410,8 @@ function App() {
     () => bindHistoryNavigation(window, handleNavigateBack, handleNavigateForward),
     [handleNavigateBack, handleNavigateForward]
   );
+
+  useEffect(() => checkOnReturn(window, refreshUpdateStatus), [refreshUpdateStatus]);
 
   /** Restore the selected game when returning from another section. */
   const goToView = useCallback((view: NavView) => {
