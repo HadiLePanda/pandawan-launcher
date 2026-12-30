@@ -233,19 +233,20 @@
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Light mode: satin graphite */
+/* Light mode: Titanium */
 .light {
   color-scheme: light;
-  --header-top: #cdd8e4;
-  --header-bottom: #b9c3cf;
-  --header-accent: var(--blue);
-  --canvas-default: #bec2c8;
-  --canvas-light: #aeb4bb;
-  --canvas-elevated: #c9cdd2;
-  --surface-default: #d8dbdf;
-  --surface-light: #e1e4e8;
-  --surface-hover: #b2bac4;
-  --surface-elevated: #e4e7eb;
+  --header-top: #e2e6e9;
+  --header-bottom: #c4cbd0;
+  --header-accent: #12654e;
+  --game-bar: #b6bdc3;
+  --canvas-default: #ffffff;
+  --canvas-light: #e3e8ea;
+  --canvas-elevated: #f6f8f9;
+  --surface-default: #ebeff1;
+  --surface-light: #f0f3f4;
+  --surface-hover: #d7dfe2;
+  --surface-elevated: #fafbfc;
   --ink-default: #14171c;
   --ink-muted: #323841;
   --ink-dim: #3a414b;
@@ -259,18 +260,18 @@
   --action-glow: rgba(22, 163, 74, 0.22);
 
   /* Secondary — Blue */
-  --blue: #093a77;
-  --blue-hover: #072e5e;
-  --blue-muted: rgba(37, 99, 235, 0.12);
+  --blue: #104537;
+  --blue-hover: #0c382e;
+  --blue-muted: rgba(18, 101, 78, 0.12);
 
   --selection: #1b2026;
 
   /* Legacy accent aliases — re-pointed at the blue palette */
   --accent: var(--blue);
   --accent-hover: var(--blue-hover);
-  --accent-light: #3b82f6;
+  --accent-light: #12654e;
   --accent-muted: var(--blue-muted);
-  --accent-glow: rgba(37, 99, 235, 0.22);
+  --accent-glow: rgba(18, 101, 78, 0.22);
 
   /* Tech / Structure — Cool Steel */
   --silver: #3d434b;
@@ -285,13 +286,13 @@
   --ember: #861626;
   --ember-muted: rgba(220, 38, 38, 0.1);
 
-  --border-default: #14171c33;
+  --border-default: #14171c22;
   --border-strong: #14171c73;
   --border-selection: #14171c99;
-  --border-accent: #093a7799;
+  --border-accent: #10453799;
   --border-action: #00492a99;
-  --panel-finish: linear-gradient(165deg, #ffffff24, transparent 50%, #171c2307);
-  --panel-shadow: inset 0 1px #ffffff66, 0 1px 2px #14171c26;
+  --panel-finish: linear-gradient(145deg, #ffffff40, transparent 50%, #17344208);
+  --panel-shadow: inset 0 1px #ffffff9c, 0 1px 2px #1d23280e;
 
   --status-ok: #00492a;
   --status-warn: #693400;
@@ -299,10 +300,6 @@
   --status-ok-muted: rgba(5, 150, 105, 0.1);
   --status-warn-muted: rgba(180, 83, 9, 0.1);
   --status-bad-muted: rgba(220, 38, 38, 0.1);
-}
-
-.light body {
-  background-image: linear-gradient(transparent 32%, #2429330d);
 }
 
 .light .toggle {

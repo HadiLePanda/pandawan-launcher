@@ -16,7 +16,7 @@
 
 .light .games-bar {
   --selected-tab: var(--surface-default);
-  background: linear-gradient(var(--canvas-light), #b4b9bf);
+  background: var(--game-bar);
   box-shadow: inset 0 1px #14171c1a;
 }
 

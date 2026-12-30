@@ -192,7 +192,11 @@ it('underlines the active section and keeps the production game strip spacing', 
   );
   expect(values.get('.games-bar/background')).toBe('var(--surface-default)');
   expect(values.get(':root/--header-accent')).toBe('#79baff');
-  expect(values.get('.light/--header-accent')).toBe('var(--blue)');
+  expect(values.get('.light/--header-accent')).toBe('#12654e');
+  expect(values.get('.light/--header-top')).toBe('#e2e6e9');
+  expect(values.get('.light/--header-bottom')).toBe('#c4cbd0');
+  expect(values.get('.light .games-bar/background')).toBe('var(--game-bar)');
+  expect(values.get('.light body/background-image')).toBeUndefined();
   expect(values.get('.light/--header-top')).not.toBe(values.get('.light/--header-bottom'));
   expect(values.get('.light/--surface-default')).not.toBe(values.get('.light/--canvas-default'));
   expect(values.get('.library-grid-icon/color')).toBe('#abb3be');
@@ -327,12 +331,14 @@ it('keeps light theme text readable across canvas, cards, navigation and hover s
       colors.set(prop, 0.2126 * r! + 0.7152 * g! + 0.0722 * b!);
     });
   });
-  // Keep the library rail, canvas and cards distinct without returning to white.
   const canvas = colors.get('--canvas-default')!;
   const card = colors.get('--surface-default')!;
   expect(canvas).toBeGreaterThan(colors.get('--canvas-light')!);
-  expect(card - canvas).toBeGreaterThan(0.12);
-  expect(card).toBeLessThan(0.8);
+  expect(canvas).toBe(1);
+  expect(canvas - card).toBeGreaterThan(0.1);
+  expect(card).toBeGreaterThan(0.8);
+  expect(card).toBeGreaterThan(colors.get('--surface-hover')!);
+  expect(colors.get('--header-bottom')!).toBeGreaterThan(colors.get('--game-bar')!);
   for (const bg of [
     'canvas-default',
     'canvas-light',
@@ -343,6 +349,7 @@ it('keeps light theme text readable across canvas, cards, navigation and hover s
     'surface-elevated',
     'header-top',
     'header-bottom',
+    'game-bar',
   ]) {
     for (const fg of [
       'ink-default',
