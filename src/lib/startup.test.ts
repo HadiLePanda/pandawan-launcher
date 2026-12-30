@@ -11,3 +11,10 @@ it('paints the same opaque canvas before the webview and splash load', () => {
   expect(html).toContain('background: ' + main.backgroundColor);
   expect(html).not.toMatch(/<link[^>]+rel="stylesheet"[^>]+https?:/);
 });
+
+it('keeps the Orbit logo still and respects reduced motion on the splash', () => {
+  expect(html).toContain('src="/orbit.svg"');
+  expect(html).toMatch(
+    /prefers-reduced-motion: reduce[^]*?\.splash-mark::before\s*\{\s*animation: none/
+  );
+});
