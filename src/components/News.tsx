@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useLauncherStore } from '@/lib/store';
-import { formatNewsDate } from '@/lib/utils';
+import { NewsSource } from './NewsSource';
 
 import { NEWS_PLACEHOLDER, resolveNewsImage } from '@/lib/cdn';
 import type { Game, NewsItem } from '@/types';
@@ -44,7 +44,6 @@ export function NewsEmpty() {
 }
 
 export function NewsList({ news, games, onSelectArticle }: NewsProps) {
-  const { t, i18n } = useTranslation();
   if (!news.length) return <NewsEmpty />;
   return (
     <div className="news-feed">
@@ -59,10 +58,7 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
             onClick={() => onSelectArticle(item)}
           >
             <span className="news-body">
-              <span className="news-meta caption">
-                <strong>{game?.name || item.gameId || t('news.launcher')}</strong>
-                <time dateTime={item.date}>{formatNewsDate(item.date, i18n.language)}</time>
-              </span>
+              <NewsSource item={item} name={game?.name} icon={game?.iconUrl} />
               <span className="news-title">{item.title}</span>
               <span className="news-excerpt">{item.excerpt?.trim() || item.content}</span>
             </span>

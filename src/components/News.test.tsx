@@ -16,7 +16,7 @@ it('labels launcher announcements and leaves the branded backdrop visible', () =
   );
   expect(html).toContain('<button');
   expect(html).toContain('<strong>Pandawan Launcher</strong>');
-  expect(html).not.toContain('<img');
+  expect(html).toContain('src="/orbit.svg"');
   expect(formatNewsDate(item.date, 'fr')).toBe('3 juin 2026');
 });
 it('keeps the News heading and explains an empty feed without an icon', () => {
@@ -47,7 +47,7 @@ it('shows repeated summaries once and labels the return destination', () => {
   expect(html.match(/Hello/g)).toHaveLength(1);
   expect(html).toContain('Demo');
   expect(html).toContain('Pandawan Launcher');
-  expect(html).not.toContain('<img');
+  expect(html).toContain('src="/orbit.svg"');
 });
 
 it('reserves the same trailing artwork column for illustrated and text news', () => {
@@ -61,8 +61,8 @@ it('reserves the same trailing artwork column for illustrated and text news', ()
   const rows = html.split('<button').slice(1);
   expect(rows).toHaveLength(2);
   for (const row of rows) expect(row).toMatch(/class="news-body".*class="news-thumb"/);
-  expect(rows[0]).toContain('<img');
-  expect(rows[1]).not.toContain('<img');
+  expect(rows[0]).toContain('https://example.com/promo.jpg');
+  expect(rows[1]).not.toContain('<span class="news-thumb" aria-hidden="true"><img');
 });
 
 it('offers retry instead of an empty feed when offline', () => {
@@ -128,4 +128,26 @@ it('renders optional section headings and keeps author text literal', () => {
     'First paragraph.<h2>Before you play</h2>One\nTwo<h2>Feedback</h2>&lt;script&gt;'
   );
   expect(html).not.toContain('news-article-banner');
+});
+
+it('shows the same game identity and date before both titles', () => {
+  const post = { ...item, gameId: 'demo' };
+  const game = {
+    info: { id: 'demo', name: 'Demo', iconUrl: '/demo.png' },
+  } as import('@/types').Game;
+  for (const view of [
+    <NewsList key="feed" news={[post]} games={[game]} onSelectArticle={vi.fn()} />,
+    <NewsArticleView
+      key="detail"
+      article={post}
+      gameName="Demo"
+      gameIconUrl="/demo.png"
+      backLabel="Back"
+      onBack={vi.fn()}
+    />,
+  ]) {
+    expect(renderToStaticMarkup(view)).toMatch(
+      /news-source.*demo.png.*Demo.*news-date.*Announcement.*Hello/
+    );
+  }
 });

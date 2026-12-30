@@ -1,6 +1,5 @@
-import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
-import { formatNewsDate } from '@/lib/utils';
+import { NewsSource } from './NewsSource';
 import { NEWS_PLACEHOLDER, handleImageError, resolveNewsImage } from '@/lib/cdn';
 import type { NewsItem } from '@/types';
 
@@ -25,7 +24,6 @@ export function NewsArticleView({
   backLabel,
   newsScroll,
 }: NewsArticleViewProps) {
-  const { t, i18n } = useTranslation();
   const image = resolveNewsImage(article, { bannerUrl: gameBannerUrl });
 
   return (
@@ -37,15 +35,7 @@ export function NewsArticleView({
       <article className="news-article-body selectable">
         <header className="news-article-intro">
           <div>
-            <div className="news-article-game">
-              {gameIconUrl && <img src={gameIconUrl} alt="" className="news-article-game-icon" />}
-              <span className="news-article-game-name">
-                {gameName || article.gameId || t('news.launcher')}
-              </span>
-              <time className="news-article-date" dateTime={article.date}>
-                {formatNewsDate(article.date, i18n.language)}
-              </time>
-            </div>
+            <NewsSource item={article} name={gameName} icon={gameIconUrl} />
             <h1 className="news-article-title">{article.title}</h1>
           </div>
           {image !== NEWS_PLACEHOLDER && (
