@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useLauncherStore } from '@/lib/store';
 import { formatNewsDate } from '@/lib/utils';
 
-import { NEWS_PLACEHOLDER, resolveNewsImage } from '@/lib/cdn';
+import { NEWS_PLACEHOLDER, newsPosition, resolveNewsImage } from '@/lib/cdn';
 import type { Game, NewsItem } from '@/types';
 
 interface NewsProps {
@@ -66,7 +66,7 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
               <span className="news-title">{item.title}</span>
               {item.excerpt && <span className="news-excerpt">{item.excerpt}</span>}
             </span>
-            <NewsThumbnail image={image} />
+            <NewsThumbnail focus={item.imageFocus} image={image} />
           </button>
         );
       })}
@@ -74,12 +74,13 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
   );
 }
 
-export function NewsThumbnail({ image }: { image: string }) {
+export function NewsThumbnail({ image, focus }: { image: string; focus?: string }) {
   return (
     <span className="news-thumb" aria-hidden="true">
       {image !== NEWS_PLACEHOLDER && (
         <img
           key={image}
+          style={{ objectPosition: newsPosition(focus) }}
           decoding="async"
           loading="lazy"
           src={image}

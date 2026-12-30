@@ -280,6 +280,10 @@
   flex-shrink: 0;
 }
 
+.news-thumb img,
+.news-article-banner img {
+  background: linear-gradient(130deg, #34283c, #191827);
+}
 .news-thumb img[hidden] {
   display: none;
 }

@@ -72,6 +72,7 @@ export interface NewsItem {
 }
 
 interface NewsResponse {
+  cdnOrigin: string;
   items?: NewsItem[];
   categories?: string[];
   fields?: NewsField[];
@@ -304,6 +305,7 @@ export default function NewsPanel() {
           </div>
 
           <NewsForm
+            cdnOrigin={load.state === 'ready' ? load.data.cdnOrigin : ''}
             key={selected ?? 'new'}
             item={items.find((one) => one.id === selected) ?? null}
             fields={fields}
@@ -400,6 +402,7 @@ function MoveArrow({
 // --- Form -----------------------------------------------------------------
 
 function NewsForm({
+  cdnOrigin,
   item,
   fields,
   categories,
@@ -407,6 +410,7 @@ function NewsForm({
   stream,
   onRun,
 }: {
+  cdnOrigin: string;
   item: NewsItem | null;
   fields: NewsField[];
   categories: string[];
@@ -449,8 +453,6 @@ function NewsForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [imageStatus, setImageStatus] = useState('');
 
-  // The catalog is where every game's banner lives, so an item can borrow art its
-  // game already published rather than uploading a second copy of it.
   const [gameArt, setGameArt] = useState<Record<string, string>>({});
   useEffect(() => {
     let cancelled = false;
@@ -464,7 +466,7 @@ function NewsForm({
         const map: Record<string, string> = {};
         for (const side of sides) {
           for (const game of side?.games ?? []) {
-            const art = game.bannerUrl?.trim() || game.iconUrl?.trim();
+            const art = game.newsImageUrl?.trim() || game.bannerUrl?.trim() || game.iconUrl?.trim();
             if (art && !map[game.id]) map[game.id] = art;
           }
         }
@@ -496,7 +498,7 @@ function NewsForm({
   /** A chosen file counts as a change on its own, because the upload rewrites the URL. */
   const imagePath = String(values[IMAGE_INPUT] ?? '').trim();
   // The art the item's own game published, or '' when it has none to borrow.
-  const gameBanner = gameArt[String(values['game-id'] ?? '').trim()] ?? '';
+  const projectArt = gameArt[String(values['game-id'] ?? '').trim()] ?? '';
   const changed = fields.filter((field) => isDirty(field.flag)).map((field) => field.flag);
 
   function persistDraft(next = values) {
@@ -600,7 +602,7 @@ function NewsForm({
           // still SENT: `values['game-id']` holds whatever the item already has,
           // or the derived default on a create, so the payload and the diff are
           // unchanged by the input going away.
-          if (field.flag === 'game-id') return null;
+          if (['game-id', 'image-focus', 'banner-focus'].includes(field.flag)) return null;
           return (
             <div key={field.flag}>
               <div className="flex items-baseline justify-between gap-2">
@@ -614,8 +616,12 @@ function NewsForm({
                     <button
                       type="button"
                       onClick={() => {
-                        setValues({ ...values, [field.flag]: String(original[field.flag] ?? '') });
-                        persistDraft();
+                        const next = {
+                          ...values,
+                          [field.flag]: String(original[field.flag] ?? ''),
+                        };
+                        setValues(next);
+                        persistDraft(next);
                       }}
                       className="text-xs text-ink-dim underline hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
                     >
@@ -665,24 +671,15 @@ function NewsForm({
                 )}
               </div>
 
-              {field.flag === 'image-url' && gameBanner ? (
-                // One click instead of re-uploading art the game already has. The
-                // key is stored, never a copy, so the two cannot drift apart.
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    setValues({ ...values, [field.flag]: gameBanner });
-                    persistDraft();
-                  }}
-                >
-                  Use the game banner
-                </Button>
-              ) : null}
-
               {field.flag === 'image-url' ? (
                 <ImageControl
                   url={value.trim()}
+                  cdnOrigin={cdnOrigin}
+                  fallback={projectArt}
+                  positions={fields.filter((f) => ['image-focus', 'banner-focus'].includes(f.flag))}
+                  values={values}
+                  onFocusChange={(flag, value) => setValues({ ...values, [flag]: value })}
+                  save={() => persistDraft()}
                   path={imagePath}
                   status={imageStatus}
                   setStatus={setImageStatus}
@@ -876,6 +873,12 @@ const OTHER = `${String.fromCharCode(0)}other`;
  * A chosen file supersedes the URL, because the upload rewrites it.
  */
 function ImageControl({
+  cdnOrigin,
+  fallback,
+  positions,
+  values,
+  onFocusChange,
+  save,
   url,
   path,
   status,
@@ -883,6 +886,12 @@ function ImageControl({
   onStaged,
   onClearFile,
 }: {
+  cdnOrigin: string;
+  fallback: string;
+  positions: NewsField[];
+  values: Record<string, string>;
+  onFocusChange: (flag: string, value: string) => void;
+  save: () => void;
   url: string;
   path: string;
   status: string;
@@ -891,7 +900,8 @@ function ImageControl({
   onClearFile: () => void;
 }) {
   const localPreview = useRef<string | null>(null);
-  const [localUrl, setLocalUrl] = useState<string | null>(null);
+  const [stagedArt, setStagedArt] = useState<{ path: string; url: string } | null>(null);
+  const localUrl = stagedArt?.path === path ? stagedArt.url : null;
 
   useEffect(
     () => () => {
@@ -923,22 +933,59 @@ function ImageControl({
       });
       if (localPreview.current) URL.revokeObjectURL(localPreview.current);
       localPreview.current = URL.createObjectURL(file);
-      setLocalUrl(localPreview.current);
+      setStagedArt({ path: staged.localPath, url: localPreview.current });
       onStaged(staged.localPath);
     } catch (err) {
       setStatus(messageOf(err));
     }
   }
 
+  const own = /^\/placeholder-(banner|icon|news)\.svg$/.test(url) ? '' : url;
+  const art = own || (/^\/placeholder-(banner|icon|news)\.svg$/.test(fallback) ? '' : fallback);
+  const preview = path
+    ? localUrl
+    : !art
+      ? ''
+      : /^https?:\/\//i.test(art)
+        ? art
+        : cdnOrigin + '/' + art.replace(/^\//, '');
   return (
     <div className="mt-2 flex flex-col gap-2 rounded-md border border-border bg-canvas/40 p-2">
+      {preview && (
+        <>
+          {!path && !own && <span className="text-xs text-ink-dim">Project artwork</span>}
+          <div className="grid grid-cols-[1fr_2fr] gap-3">
+            {positions.map(({ flag, label }) => {
+              const focus = values[flag] || '50';
+              return (
+                <label key={flag} className="flex flex-col gap-1 text-xs">
+                  <img
+                    src={preview}
+                    alt={label}
+                    className="w-full rounded-md object-cover"
+                    style={{
+                      aspectRatio: flag === 'image-focus' ? '2.25' : '4.5',
+                      objectPosition: '50% ' + focus + '%',
+                      background: 'linear-gradient(130deg, #34283c, #191827)',
+                    }}
+                  />
+                  {label} · {focus}%
+                  <input
+                    type="range"
+                    className="w-full"
+                    min="0"
+                    max="100"
+                    value={focus}
+                    onChange={(e) => onFocusChange(flag, e.target.value)}
+                    onBlur={save}
+                  />
+                </label>
+              );
+            })}
+          </div>
+        </>
+      )}
       <div className="flex items-start gap-3">
-        <Thumb
-          url={localUrl ?? url}
-          alt="News artwork preview"
-          shape="wide"
-          className="h-16 w-28"
-        />
         <div className="min-w-0 flex-1 text-xs text-ink-dim">
           {localUrl ? (
             <p className="mb-1 text-ink">
@@ -946,7 +993,7 @@ function ImageControl({
             </p>
           ) : null}
           <label className="block">
-            <span className="mb-1 block">Or a path to a file that is not on this machine</span>
+            <span className="mb-1 block">Local image path</span>
             <TextInput
               value={path}
               onChange={(event) => {

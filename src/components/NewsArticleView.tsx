@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { formatNewsDate } from '@/lib/utils';
-import { NEWS_PLACEHOLDER, handleImageError, resolveNewsImage } from '@/lib/cdn';
+import { NEWS_PLACEHOLDER, handleImageError, newsPosition, resolveNewsImage } from '@/lib/cdn';
 import type { NewsItem } from '@/types';
 
 interface NewsArticleViewProps {
@@ -52,7 +52,13 @@ export function NewsArticleView({
         )}
         {image !== NEWS_PLACEHOLDER && (
           <div className="news-article-banner">
-            <img decoding="async" src={image} alt="" onError={handleImageError} />
+            <img
+              decoding="async"
+              src={image}
+              style={{ objectPosition: newsPosition(article.bannerFocus) }}
+              alt=""
+              onError={handleImageError}
+            />
           </div>
         )}
         {article.content && <div className="news-article-content">{article.content}</div>}

@@ -156,6 +156,8 @@ export interface NewsItem {
   content?: string;
   date: string;
   imageUrl?: string;
+  imageFocus?: string;
+  bannerFocus?: string;
   category?: string;
   gameId?: string;
   url?: string;

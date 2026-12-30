@@ -61,6 +61,7 @@ export function newsRoutes({ sendRead, cdnOrigin, resolveStagedArtwork, runScrip
           // The browser cannot import the contract (no bundler), so the field list
           // travels with the response rather than being hand-typed into the client.
           fields: NEWS_FIELDS,
+          cdnOrigin,
         };
       });
     },

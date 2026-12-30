@@ -22,6 +22,8 @@ export const NEWS_FIELDS = [
   { flag: 'category', label: 'Category' },
   { flag: 'game-id', label: 'Game' },
   { flag: 'url', label: 'Link' },
+  { flag: 'image-focus', label: 'Card' },
+  { flag: 'banner-focus', label: 'Article banner' },
   { flag: 'image-url', label: 'Image URL' },
 ];
 
@@ -68,11 +70,14 @@ export function uniqueNewsId(title, taken) {
   return `${base}-${n}`;
 }
 
-/** Matches news-service.ts and nothing more. */
 export function validateNewsItem(item) {
   if (!item || typeof item !== 'object') return 'a news item must be an object';
   if (!String(item.id ?? '').trim()) return 'a news item needs an id';
   if (!String(item.title ?? '').trim()) return `"${item.id}" needs a title`;
+  for (const value of [item.imageFocus, item.bannerFocus]) {
+    if (value != null && !/^(100|[1-9]?\d)$/.test(String(value)))
+      return 'Image focus must be an integer from 0 to 100';
+  }
   return null;
 }
 

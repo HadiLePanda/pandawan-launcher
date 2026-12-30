@@ -29,7 +29,11 @@ const DEFAULT_ORIGIN = 'https://pub-789d1bb0f3da4a99ae1024d53ea305d3.r2.dev';
  * does not have (404) and a game with no art rendered a bare fallback glyph
  * instead of the placeholder it asked for.
  */
-const BUNDLED_ART = new Set(['/placeholder-icon.svg', '/placeholder-banner.svg']);
+const BUNDLED_ART = new Set([
+  '/placeholder-icon.svg',
+  '/placeholder-banner.svg',
+  '/placeholder-news.svg',
+]);
 
 /**
  * Make a possibly-relative CDN asset URL absolute against the current origin.
@@ -46,6 +50,10 @@ export function resolveCdnUrl(url: string | undefined): string {
 }
 
 export const NEWS_PLACEHOLDER = '/placeholder-news.svg';
+
+export function newsPosition(focus?: string): string {
+  return '50% ' + (focus && /^(100|[1-9]?\d)$/.test(focus) ? focus : '50') + '%';
+}
 
 export function resolveNewsImage(
   item: { imageUrl?: string | null },
