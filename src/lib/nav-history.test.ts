@@ -9,6 +9,7 @@ import {
   goForward,
   initialHistory,
   lastGamesEntry,
+  matchesArticle,
   push,
   replaceEntry,
   sameEntry,
@@ -162,4 +163,13 @@ it('returns to the game from another tab but keeps articles in back history', ()
   const history = push(push(initialHistory(GAME), ARTICLE), NEWS);
   expect(lastGamesEntry(history)).toEqual(GAME);
   expect(current(goBack(history))).toEqual(ARTICLE);
+});
+
+it('distinguishes posts with the same id across games and launcher news', () => {
+  const posts = [{ id: '1' }, { id: '1', gameId: 'a' }, { id: '1', gameId: 'b' }];
+  for (const gameId of ['b', 'a', '']) {
+    expect(posts.filter((post) => matchesArticle(post, { gameId, articleId: '1' }))).toEqual([
+      gameId ? { gameId, id: '1' } : { id: '1' },
+    ]);
+  }
 });

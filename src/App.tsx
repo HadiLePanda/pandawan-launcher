@@ -564,7 +564,7 @@ function App() {
 
   const renderContent = () => {
     if (newsArticle && (activeView === 'news' || activeView === 'games')) {
-      const article = news.find((n) => n.id === newsArticle.articleId);
+      const article = news.find((n) => nav.matchesArticle(n, newsArticle));
       // An item that belongs to no game is still readable; it just has no game to
       // name beside it. Requiring a game meant such an item could not be opened.
       const articleGame = newsArticle.gameId

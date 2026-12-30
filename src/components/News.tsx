@@ -41,7 +41,7 @@ export function NewsList({ news, games, onSelectArticle }: NewsProps) {
         return (
           <button
             type="button"
-            key={item.id}
+            key={JSON.stringify([item.gameId, item.id])}
             className="news-card"
             onClick={() => onSelectArticle(item)}
           >

@@ -1,5 +1,9 @@
 export type NavView = 'games' | 'news' | 'store' | 'downloads' | 'notifications';
 
+export function matchesArticle(item: { id: string; gameId?: string | null }, target: NavArticle) {
+  return item.id === target.articleId && (item.gameId ?? '') === target.gameId;
+}
+
 export interface NavArticle {
   articleId: string;
   gameId: string;
