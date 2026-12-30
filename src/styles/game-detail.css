@@ -890,6 +890,8 @@ button.game-channel-badge:hover {
   align-items: center;
   gap: 12px;
   color: #f1eff6;
+  font-family: inherit;
+  font-weight: 600;
   font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
 }

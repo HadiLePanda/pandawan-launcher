@@ -202,7 +202,12 @@ export function GamePage({
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const channelTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const buildLabel = useBuildLabel(game);
+  const version = game.installation?.installed_version ?? game.info.version;
+  const installedChannel = game.installation?.channel ?? game.info.channel;
+  const shortVersion = version.replace(
+    /^(v?\d+\.\d+\.\d+)-(alpha|beta)(?:\.\d+)?$/i,
+    (full, number, tag) => (tag.toLowerCase() === installedChannel ? number : full)
+  );
   const channels = availableChannelsFor(catalogChannel, game.info.availableChannels);
   const checking = game.status === 'checking';
   const canChoose = channels.length > 1 || !channels.includes(channel as Channel);
@@ -345,10 +350,10 @@ export function GamePage({
                 )}
                 <span className="selectable">
                   {game.installation && game.installation.channel !== channel
-                    ? t('gamePage.installedBuild', { build: buildLabel })
+                    ? t('gamePage.installedBuild', { build: version })
                     : channel !== game.info.channel && !game.installation
                       ? ''
-                      : buildLabel}
+                      : shortVersion}
                 </span>
               </div>
             </div>

@@ -144,20 +144,22 @@ describe('game page', () => {
   });
   it('identifies the installed build when a different channel is selected', () => {
     expect(render({ ...installed, info: { ...installed.info, channel: 'beta' } })).toContain(
-      'Installed 1.0.0-alpha.1 · Build 3'
+      'Installed 1.0.0-alpha.1'
     );
   });
   it('shows the installed build while an update is available', () => {
     const html = render({ ...installed, hasUpdate: true });
-    expect(html).toContain('1.0.0-alpha.1 · Build 3');
+    expect(html).toContain('>1.0.0</span>');
+    expect(html).not.toContain('Build 3');
     expect(html).not.toContain('2.0.0-alpha.2');
     expect(html).toContain('54 min');
     expect(html).toContain('Update and play');
   });
 
-  it('shows the full available version before installation', () => {
+  it('shows the available version once beside the channel before installation', () => {
     const html = render({ ...installed, installation: null, status: 'not_installed' });
-    expect(html).toContain('2.0.0-alpha.2');
+    expect(html).toContain('>2.0.0</span>');
+    expect(html).not.toContain('2.0.0-alpha.2');
     expect(html).not.toContain('Build 3');
   });
   it.each([
