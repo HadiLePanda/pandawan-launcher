@@ -76,3 +76,17 @@ it('offers retry instead of an empty feed when offline', () => {
     feed.newsUnavailable = false;
   }
 });
+
+it('places uncropped artwork beside the title inside the article header', () => {
+  const html = renderToStaticMarkup(
+    <NewsArticleView
+      article={{ ...item, imageUrl: '/art.png', content: 'Story' }}
+      backLabel="Back"
+      onBack={vi.fn()}
+    />
+  );
+  expect(html).toMatch(
+    /<header class="news-article-intro">.*Announcement.*art.png.*<\/header>.*Story/
+  );
+  expect(html).not.toContain('object-position');
+});

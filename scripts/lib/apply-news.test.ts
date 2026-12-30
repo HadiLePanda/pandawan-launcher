@@ -275,14 +275,3 @@ describe('labelling a news item', () => {
     expect(newsItemLabel({ id: 'patch' })).toBe('patch');
   });
 });
-
-it('keeps card and banner focus independent and rejects invalid positions', () => {
-  const feed = feedWith('post');
-  const update = (focus: string) =>
-    applyNewsOps(feed, [
-      { op: 'update', id: 'post', values: { 'image-focus': focus, 'banner-focus': '0' } },
-    ]);
-  update('100');
-  expect(feed.items[0]).toMatchObject({ imageFocus: '100', bannerFocus: '0' });
-  expect(update('101').errors[0].message).toMatch(/focus/);
-});

@@ -6,18 +6,10 @@ import {
   NEWS_PLACEHOLDER,
   resolveBaseUrl,
   resolveCdnUrl,
-  newsPosition,
   resolveNewsImage,
 } from './cdn';
 import { startCatalogPoll, CATALOG_POLL_MS } from './cdn';
 import type { GameManifest } from '@/types';
-
-it('centres older news and preserves top and bottom crops', () => {
-  expect(newsPosition()).toBe('50% 50%');
-  expect(newsPosition('0')).toBe('50% 0%');
-  expect(newsPosition('100')).toBe('50% 100%');
-  expect(newsPosition('101')).toBe('50% 50%');
-});
 
 describe('resolveNewsImage', () => {
   it('keeps a published fallback after a new default is set', () => {

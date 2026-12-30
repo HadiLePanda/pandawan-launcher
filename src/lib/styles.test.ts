@@ -230,7 +230,16 @@ it('keeps white Play text readable on both green backgrounds', () => {
 
 it('uses the Orbit artwork behind missing and failed news images', () => {
   const css = readFileSync(path.join(stylesDir, 'game-detail.css'), 'utf8');
-  expect(css).toMatch(/\.news-thumb \{[^}]*orbit\.svg/);
+  expect(css).toMatch(/\.news-thumb:not\(:has\(img:not\(\[hidden\]\)\)\) \{[^}]*orbit\.svg/);
+  for (const selector of ['.news-thumb img', '.news-article-banner img']) {
+    const stylesheet =
+      selector === '.news-thumb img'
+        ? css
+        : readFileSync(path.join(stylesDir, 'game-views.css'), 'utf8');
+    const rule = stylesheet.split(selector + ' {')[1]?.split('}')[0];
+    expect(rule).toContain('object-fit: contain');
+    expect(rule).not.toMatch(/mix-blend-mode|opacity|background/);
+  }
   expect(css).toMatch(/\.news-thumb img\[hidden\] \{[^}]*display: none/);
 });
 

@@ -466,7 +466,7 @@ function NewsForm({
         const map: Record<string, string> = {};
         for (const side of sides) {
           for (const game of side?.games ?? []) {
-            const art = game.newsImageUrl?.trim() || game.bannerUrl?.trim() || game.iconUrl?.trim();
+            const art = game.newsImageUrl?.trim();
             if (art && !map[game.id]) map[game.id] = art;
           }
         }
@@ -602,7 +602,7 @@ function NewsForm({
           // still SENT: `values['game-id']` holds whatever the item already has,
           // or the derived default on a create, so the payload and the diff are
           // unchanged by the input going away.
-          if (['game-id', 'image-focus', 'banner-focus'].includes(field.flag)) return null;
+          if (field.flag === 'game-id') return null;
           return (
             <div key={field.flag}>
               <div className="flex items-baseline justify-between gap-2">
@@ -676,10 +676,6 @@ function NewsForm({
                   url={value.trim()}
                   cdnOrigin={cdnOrigin}
                   fallback={projectArt}
-                  positions={fields.filter((f) => ['image-focus', 'banner-focus'].includes(f.flag))}
-                  values={values}
-                  onFocusChange={(flag, value) => setValues({ ...values, [flag]: value })}
-                  save={() => persistDraft()}
                   path={imagePath}
                   status={imageStatus}
                   setStatus={setImageStatus}
@@ -875,10 +871,6 @@ const OTHER = `${String.fromCharCode(0)}other`;
 function ImageControl({
   cdnOrigin,
   fallback,
-  positions,
-  values,
-  onFocusChange,
-  save,
   url,
   path,
   status,
@@ -888,10 +880,6 @@ function ImageControl({
 }: {
   cdnOrigin: string;
   fallback: string;
-  positions: NewsField[];
-  values: Record<string, string>;
-  onFocusChange: (flag: string, value: string) => void;
-  save: () => void;
   url: string;
   path: string;
   status: string;
@@ -941,7 +929,10 @@ function ImageControl({
   }
 
   const own = /^\/placeholder-(banner|icon|news)\.svg$/.test(url) ? '' : url;
-  const art = own || (/^\/placeholder-(banner|icon|news)\.svg$/.test(fallback) ? '' : fallback);
+  const art =
+    url === '/placeholder-news.svg'
+      ? ''
+      : own || (/^\/placeholder-(banner|icon|news)\.svg$/.test(fallback) ? '' : fallback);
   const preview = path
     ? localUrl
     : !art
@@ -954,35 +945,7 @@ function ImageControl({
       {preview && (
         <>
           {!path && !own && <span className="text-xs text-ink-dim">Project artwork</span>}
-          <div className="grid grid-cols-[1fr_2fr] gap-3">
-            {positions.map(({ flag, label }) => {
-              const focus = values[flag] || '50';
-              return (
-                <label key={flag} className="flex flex-col gap-1 text-xs">
-                  <img
-                    src={preview}
-                    alt={label}
-                    className="w-full rounded-md object-cover"
-                    style={{
-                      aspectRatio: flag === 'image-focus' ? '2.25' : '4.5',
-                      objectPosition: '50% ' + focus + '%',
-                      background: 'linear-gradient(130deg, #34283c, #191827)',
-                    }}
-                  />
-                  {label} · {focus}%
-                  <input
-                    type="range"
-                    className="w-full"
-                    min="0"
-                    max="100"
-                    value={focus}
-                    onChange={(e) => onFocusChange(flag, e.target.value)}
-                    onBlur={save}
-                  />
-                </label>
-              );
-            })}
-          </div>
+          <img src={preview} alt="News artwork preview" className="h-44 w-full object-contain" />
         </>
       )}
       <div className="flex items-start gap-3">

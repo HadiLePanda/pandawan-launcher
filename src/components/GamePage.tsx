@@ -536,7 +536,7 @@ export function GamePage({
                   onClick={() => onSelectNewsArticle?.(item.id)}
                   aria-label={item.title}
                 >
-                  <NewsThumbnail focus={item.imageFocus} image={railImage(item, banner, preview)} />
+                  <NewsThumbnail image={railImage(item, banner, preview)} />
                   <time dateTime={item.date}>{formatNewsDate(item.date, i18n.language)}</time>
                   <span className="game-detail-news-card-title">{item.title}</span>
                   {item.excerpt && (

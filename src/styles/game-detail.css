@@ -63,14 +63,10 @@
 }
 
 .game-page-logo img,
-.news-thumb img,
 .pin-card-icon img,
 .game-detail-banner-image {
   width: 100%;
   height: 100%;
-  /* Fills its box and crops to it, which is what every artwork slot
-     in the app wants. One rule, so a new thumbnail cannot spell it
-     differently from the others. */
   object-fit: cover;
 }
 
@@ -264,6 +260,14 @@
   outline-offset: -2px;
 }
 .news-thumb {
+  width: clamp(8rem, 17vw, 12rem);
+  aspect-ratio: 16/9;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.news-thumb:not(:has(img:not([hidden]))) {
   background:
     url('/orbit.svg') center / auto 56% no-repeat,
     repeating-radial-gradient(
@@ -273,16 +277,11 @@
       transparent 20px
     ),
     linear-gradient(120deg, #192535, #31465b 55%, #173638);
-  width: clamp(8rem, 17vw, 12rem);
-  aspect-ratio: 16/9;
-  border-radius: 0.5rem;
-  overflow: hidden;
-  flex-shrink: 0;
 }
-
-.news-thumb img,
-.news-article-banner img {
-  background: linear-gradient(130deg, #34283c, #191827);
+.news-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .news-thumb img[hidden] {
   display: none;
@@ -1245,7 +1244,10 @@ button.game-channel-badge:hover {
 }
 .game-detail-news-card .news-thumb {
   width: 100%;
-  aspect-ratio: 2.25;
+  aspect-ratio: 1.9;
+}
+.game-detail-news-card .news-thumb:has(img:not([hidden])) {
+  background: radial-gradient(ellipse at center, #9664ba22, transparent 75%);
 }
 .game-detail-news-card time {
   font-size: 0.9375rem;

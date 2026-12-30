@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { formatNewsDate } from '@/lib/utils';
-import { NEWS_PLACEHOLDER, handleImageError, newsPosition, resolveNewsImage } from '@/lib/cdn';
+import { NEWS_PLACEHOLDER, handleImageError, resolveNewsImage } from '@/lib/cdn';
 import type { NewsItem } from '@/types';
 
 interface NewsArticleViewProps {
@@ -37,30 +37,28 @@ export function NewsArticleView({
         </button>
       </div>
       <article className="news-article-body selectable">
-        <div className="news-article-game">
-          {gameIconUrl && <img src={gameIconUrl} alt="" className="news-article-game-icon" />}
-          <span className="news-article-game-name">
-            {gameName || article.gameId || t('news.launcher')}
-          </span>
-          <time className="news-article-date" dateTime={article.date}>
-            {formatNewsDate(article.date, i18n.language)}
-          </time>
-        </div>
-        <h1 className="news-article-title">{article.title}</h1>
-        {article.excerpt && article.excerpt.trim() !== article.content?.trim() && (
-          <p className="news-article-excerpt">{article.excerpt}</p>
-        )}
-        {image !== NEWS_PLACEHOLDER && (
-          <div className="news-article-banner">
-            <img
-              decoding="async"
-              src={image}
-              style={{ objectPosition: newsPosition(article.bannerFocus) }}
-              alt=""
-              onError={handleImageError}
-            />
+        <header className="news-article-intro">
+          <div>
+            <div className="news-article-game">
+              {gameIconUrl && <img src={gameIconUrl} alt="" className="news-article-game-icon" />}
+              <span className="news-article-game-name">
+                {gameName || article.gameId || t('news.launcher')}
+              </span>
+              <time className="news-article-date" dateTime={article.date}>
+                {formatNewsDate(article.date, i18n.language)}
+              </time>
+            </div>
+            <h1 className="news-article-title">{article.title}</h1>
+            {article.excerpt && article.excerpt.trim() !== article.content?.trim() && (
+              <p className="news-article-excerpt">{article.excerpt}</p>
+            )}
           </div>
-        )}
+          {image !== NEWS_PLACEHOLDER && (
+            <div className="news-article-banner">
+              <img decoding="async" src={image} alt="" onError={handleImageError} />
+            </div>
+          )}
+        </header>
         {article.content && <div className="news-article-content">{article.content}</div>}
       </article>
     </div>

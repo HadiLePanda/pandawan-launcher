@@ -51,10 +51,6 @@ export function resolveCdnUrl(url: string | undefined): string {
 
 export const NEWS_PLACEHOLDER = '/placeholder-news.svg';
 
-export function newsPosition(focus?: string): string {
-  return '50% ' + (focus && /^(100|[1-9]?\d)$/.test(focus) ? focus : '50') + '%';
-}
-
 export function resolveNewsImage(
   item: { imageUrl?: string | null },
   gameArt?: {
