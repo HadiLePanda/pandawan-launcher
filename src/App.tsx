@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { bindMouseNavigation } from '@/lib/mouse-navigation';
 import { useTranslation } from 'react-i18next';
 import { events } from '@/lib/bindings';
 import { TitleBar, MainNav } from '@components/AppHeader';
@@ -403,6 +404,11 @@ function App() {
   const handleNavigateForward = useCallback(() => {
     setHistory((prev) => nav.goForward(prev));
   }, []);
+
+  useEffect(
+    () => bindMouseNavigation(window, handleNavigateBack, handleNavigateForward),
+    [handleNavigateBack, handleNavigateForward]
+  );
 
   /** Restore the selected game when returning from another section. */
   const goToView = useCallback((view: NavView) => {
